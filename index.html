@@ -1,0 +1,1164 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StormHub</title>
+    <style>body { opacity: 0; background: #141218; }</style>
+  </head>
+  <body>
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="titlebar-left" data-tauri-drag-region>
+        <md-icon-button id="btn-sidebar-toggle" aria-label="Меню">
+          <span class="material-symbols-rounded">menu</span>
+        </md-icon-button>
+        <div class="titlebar-title" data-tauri-drag-region>StormHub</div>
+      </div>
+      <div class="titlebar-center" data-tauri-drag-region>
+        <div id="mode-switch" class="floating-dock">
+          <div class="floating-dock-pill"></div>
+          <button type="button" class="floating-dock-btn is-active" data-tab="presets" data-i18n="tab-presets">Пресеты</button>
+          <button type="button" class="floating-dock-btn" data-tab="macros" data-i18n="tab-macros">Мои макросы</button>
+        </div>
+        <div id="xhair-mode-switch" class="floating-dock" hidden>
+          <div class="floating-dock-pill"></div>
+          <button type="button" class="floating-dock-btn is-active" data-xhair-tab="editor" data-i18n="xhair-tab-editor">Редактор</button>
+          <button type="button" class="floating-dock-btn" data-xhair-tab="crosshairs" data-i18n="xhair-ptype-crosshairs">Прицелы</button>
+          <button type="button" class="floating-dock-btn" data-xhair-tab="profiles" data-i18n="xhair-ptype-profiles">Наборы</button>
+        </div>
+        <div id="fconfig-mode-switch" class="floating-dock" hidden>
+          <div class="floating-dock-pill"></div>
+          <button type="button" class="floating-dock-btn is-active" data-fconfig-tab="configs" data-i18n="fconfig-tab-configs">Конфиги</button>
+          <button type="button" class="floating-dock-btn" data-fconfig-tab="res" data-i18n="fconfig-tab-res">Разрешение</button>
+        </div>
+      </div>
+      <div class="titlebar-controls" data-tauri-drag-region>
+        <md-icon-button id="btn-launch-fn" hidden aria-label="Запустить Fortnite" title="Запустить / Перезапустить Fortnite">
+          <span class="material-symbols-rounded">play_arrow</span>
+        </md-icon-button>
+        <md-icon-button id="btn-minimize" aria-label="Свернуть">
+          <span class="material-symbols-rounded">remove</span>
+        </md-icon-button>
+        <md-icon-button id="btn-close" class="close-btn" aria-label="Закрыть">
+          <span class="material-symbols-rounded">close</span>
+        </md-icon-button>
+      </div>
+    </header>
+
+    <div class="app-shell">
+      <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+      <aside id="sidebar" class="sidebar" aria-label="Разделы">
+        <div class="sidebar-inner">
+          <div class="sidebar-header">
+            <md-icon-button id="btn-sidebar-close" aria-label="Закрыть меню">
+              <span class="material-symbols-rounded">menu_open</span>
+            </md-icon-button>
+            <div class="sidebar-brand">StormHub</div>
+          </div>
+          <nav class="sidebar-nav">
+            <button type="button" class="sidebar-item is-active" data-section="main">
+              <span class="material-symbols-rounded sidebar-item-icon">grid_view</span>
+              <span class="sidebar-item-text" data-i18n="sidebar-main">Макросы</span>
+            </button>
+            <button type="button" class="sidebar-item" data-section="crosshair">
+              <span class="material-symbols-rounded sidebar-item-icon">my_location</span>
+              <span class="sidebar-item-text" data-i18n="sidebar-crosshair">Прицел</span>
+            </button>
+            <button type="button" class="sidebar-item" data-section="fconfig">
+              <span class="material-symbols-rounded sidebar-item-icon">display_settings</span>
+              <span class="sidebar-item-text" data-i18n="sidebar-fconfig">Конфиги</span>
+            </button>
+          </nav>
+          <div class="sidebar-footer">
+            <button type="button" id="btn-settings" class="sidebar-item" data-section="settings">
+              <span class="material-symbols-rounded sidebar-item-icon">tune</span>
+              <span class="sidebar-item-text" data-i18n="sidebar-settings">Настройки</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <div class="app-content">
+        <main id="page-main" class="container">
+      <div id="tab-presets" class="presets-grid">
+        <article class="preset-card">
+          <div class="preset-card-top">
+            <div class="preset-back-wrap">
+              <md-icon-button class="btn-preset-back" aria-label="Назад">
+                <span class="material-symbols-rounded">arrow_back</span>
+              </md-icon-button>
+            </div>
+            <div>
+              <div class="preset-card-title">Edit</div>
+              <div class="preset-card-desc" data-i18n="preset-edit-desc">Редактирование построек одной кнопкой с автоподтверждением.</div>
+            </div>
+          </div>
+          <div class="preset-card-body">
+            <div class="preset-settings">
+              <div class="preset-setting-row">
+                <div class="settings-label">
+                  <div class="settings-label-title" data-i18n="edit-select-title">Выделение</div>
+                  <div class="settings-label-desc" data-i18n="edit-select-desc">Кнопка выделения постройки</div>
+                </div>
+                <md-outlined-button class="bind-btn" data-bind="edit-select">ЛКМ</md-outlined-button>
+              </div>
+              <div class="preset-setting-divider"></div>
+              <div class="preset-setting-row">
+                <div class="settings-label">
+                  <div class="settings-label-title" data-i18n="edit-key-title">Редактирование</div>
+                  <div class="settings-label-desc" data-i18n="edit-key-desc">Клавиша входа в редактирование</div>
+                </div>
+                <md-outlined-button class="bind-btn" data-bind="edit-key">G</md-outlined-button>
+              </div>
+              <div class="preset-setting-divider"></div>
+              <div class="preset-setting-row preset-setting-row--slider">
+                <div class="settings-label">
+                  <div class="settings-label-title" data-i18n="edit-delay-title">Задержка</div>
+                  <div class="settings-label-desc" data-i18n="edit-delay-desc">Пауза перед подтверждением</div>
+                </div>
+                <div class="delay-control">
+                  <md-slider id="edit-delay-slider" min="0" max="100" step="1" value="10" labeled></md-slider>
+                  <label class="delay-input-box">
+                    <input id="edit-delay-input" class="delay-input" type="number" min="0" max="9999" value="10" />
+                    <span data-i18n="ms">мс</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preset-card-footer">
+            <span class="preset-card-status">Выключено</span>
+            <md-switch aria-label="Включить Edit"></md-switch>
+          </div>
+        </article>
+        <article class="preset-card" id="fast-loot-card">
+          <div class="preset-card-top">
+            <div class="preset-back-wrap">
+              <md-icon-button class="btn-preset-back" aria-label="Назад">
+                <span class="material-symbols-rounded">arrow_back</span>
+              </md-icon-button>
+            </div>
+            <div>
+              <div class="preset-card-title">Fast Loot</div>
+              <div class="preset-card-desc" data-i18n="preset-fast-loot-desc">Мгновенный подбор лута при удержании клавиши.</div>
+            </div>
+          </div>
+          <div class="preset-card-body">
+            <div class="preset-settings">
+              <div class="preset-setting-row">
+                <div class="settings-label">
+                  <div class="settings-label-title" data-i18n="fast-loot-trigger-title">Активация</div>
+                  <div class="settings-label-desc" data-i18n="fast-loot-trigger-desc">Кнопка, которую нужно зажать</div>
+                </div>
+                <md-outlined-button class="bind-btn" data-bind="fast-loot-trigger">E</md-outlined-button>
+              </div>
+              <div class="preset-setting-divider"></div>
+              <div class="preset-setting-row">
+                <div class="settings-label">
+                  <div class="settings-label-title" data-i18n="fast-loot-key-title">Клавиша лута</div>
+                  <div class="settings-label-desc" data-i18n="fast-loot-key-desc">Клавиша взаимодействия в игре</div>
+                </div>
+                <md-outlined-button class="bind-btn" data-bind="fast-loot-key">E</md-outlined-button>
+              </div>
+              <div class="preset-setting-divider"></div>
+              <div class="preset-setting-row preset-setting-row--slider">
+                <div class="settings-label">
+                  <div class="settings-label-title" data-i18n="fast-loot-delay-title">Задержка</div>
+                  <div class="settings-label-desc" data-i18n="fast-loot-delay-desc">Пауза между нажатиями (реком. 15–30 мс)</div>
+                </div>
+                <div class="delay-control">
+                  <md-slider id="fast-loot-delay-slider" min="0" max="100" step="1" value="20" labeled></md-slider>
+                  <label class="delay-input-box">
+                    <input id="fast-loot-delay-input" class="delay-input" type="number" min="0" max="9999" value="20" />
+                    <span data-i18n="ms">мс</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="preset-card-footer">
+            <span class="preset-card-status">Выключено</span>
+            <md-switch id="fast-loot-switch" aria-label="Включить Fast Loot"></md-switch>
+          </div>
+        </article>
+        <article class="preset-card preset-card--soon">
+          <div class="preset-card-top">
+            <div class="preset-back-wrap">
+              <md-icon-button class="btn-preset-back" aria-label="Назад">
+                <span class="material-symbols-rounded">arrow_back</span>
+              </md-icon-button>
+            </div>
+            <div class="preset-card-head">
+              <div class="preset-card-title-row">
+                <div class="preset-card-title" data-i18n="preset-3-title">Пресет 3</div>
+                <span class="soon-badge" data-i18n="soon">Скоро</span>
+              </div>
+              <div class="preset-card-desc" data-i18n="soon-desc">В разработке</div>
+            </div>
+          </div>
+          <div class="preset-card-body"></div>
+          <div class="preset-card-footer">
+            <span class="preset-card-status">Выключено</span>
+            <md-switch disabled aria-label="Включить Пресет 3"></md-switch>
+          </div>
+        </article>
+        <article class="preset-card preset-card--soon">
+          <div class="preset-card-top">
+            <div class="preset-back-wrap">
+              <md-icon-button class="btn-preset-back" aria-label="Назад">
+                <span class="material-symbols-rounded">arrow_back</span>
+              </md-icon-button>
+            </div>
+            <div class="preset-card-head">
+              <div class="preset-card-title-row">
+                <div class="preset-card-title" data-i18n="preset-4-title">Пресет 4</div>
+                <span class="soon-badge" data-i18n="soon">Скоро</span>
+              </div>
+              <div class="preset-card-desc" data-i18n="soon-desc">В разработке</div>
+            </div>
+          </div>
+          <div class="preset-card-body"></div>
+          <div class="preset-card-footer">
+            <span class="preset-card-status">Выключено</span>
+            <md-switch disabled aria-label="Включить Пресет 4"></md-switch>
+          </div>
+        </article>
+        <article class="preset-card preset-card--soon">
+          <div class="preset-card-top">
+            <div class="preset-back-wrap">
+              <md-icon-button class="btn-preset-back" aria-label="Назад">
+                <span class="material-symbols-rounded">arrow_back</span>
+              </md-icon-button>
+            </div>
+            <div class="preset-card-head">
+              <div class="preset-card-title-row">
+                <div class="preset-card-title" data-i18n="preset-5-title">Пресет 5</div>
+                <span class="soon-badge" data-i18n="soon">Скоро</span>
+              </div>
+              <div class="preset-card-desc" data-i18n="soon-desc">В разработке</div>
+            </div>
+          </div>
+          <div class="preset-card-body"></div>
+          <div class="preset-card-footer">
+            <span class="preset-card-status">Выключено</span>
+            <md-switch disabled aria-label="Включить Пресет 5"></md-switch>
+          </div>
+        </article>
+        <article class="preset-card preset-card--soon">
+          <div class="preset-card-top">
+            <div class="preset-back-wrap">
+              <md-icon-button class="btn-preset-back" aria-label="Назад">
+                <span class="material-symbols-rounded">arrow_back</span>
+              </md-icon-button>
+            </div>
+            <div class="preset-card-head">
+              <div class="preset-card-title-row">
+                <div class="preset-card-title" data-i18n="preset-6-title">Пресет 6</div>
+                <span class="soon-badge" data-i18n="soon">Скоро</span>
+              </div>
+              <div class="preset-card-desc" data-i18n="soon-desc">В разработке</div>
+            </div>
+          </div>
+          <div class="preset-card-body"></div>
+          <div class="preset-card-footer">
+            <span class="preset-card-status">Выключено</span>
+            <md-switch disabled aria-label="Включить Пресет 6"></md-switch>
+          </div>
+        </article>
+      </div>
+
+      <div id="tab-macros" class="macros-tab" hidden>
+        <div id="macros-list" class="macros-list">
+          <div id="macros-empty-state" class="macros-empty-card">
+            <span class="material-symbols-rounded macros-empty-icon">keyboard_command_key</span>
+            <div class="macros-empty-title" data-i18n="macros-empty-title">Пока нет макросов</div>
+            <div class="macros-empty-desc" data-i18n="macros-empty-desc">Нажмите «Создать макрос», чтобы добавить первый</div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <section id="page-settings" class="container" hidden>
+      <div class="settings-section">
+        <h2 class="settings-title" data-i18n="settings-appearance">Внешний вид</h2>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-lang">Язык</div>
+              <div class="settings-label-desc" data-i18n="settings-lang-desc">Язык интерфейса приложения</div>
+            </div>
+            <md-outlined-segmented-button-set id="lang-switch" class="compact-segmented">
+              <md-outlined-segmented-button label="Русский" no-checkmark selected data-lang="ru"></md-outlined-segmented-button>
+              <md-outlined-segmented-button label="English" no-checkmark data-lang="en"></md-outlined-segmented-button>
+            </md-outlined-segmented-button-set>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-theme">Тема</div>
+              <div class="settings-label-desc" data-i18n="settings-theme-desc">Светлая или тёмная тема оформления</div>
+            </div>
+            <md-outlined-segmented-button-set id="theme-switch" class="compact-segmented">
+              <md-outlined-segmented-button label="Светлая" no-checkmark selected data-theme="light"></md-outlined-segmented-button>
+              <md-outlined-segmented-button label="Тёмная" no-checkmark data-theme="dark"></md-outlined-segmented-button>
+            </md-outlined-segmented-button-set>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-accent">Акцентный цвет</div>
+              <div class="settings-label-desc" data-i18n="settings-accent-desc">Основной цвет кнопок и активных элементов</div>
+            </div>
+            <div class="accent-swatches" id="accent-swatches">
+              <button class="swatch active" type="button" data-color="#6750a4" style="--swatch: #6750a4" aria-label="Фиолетовый"></button>
+              <button class="swatch" type="button" data-color="#0b57d0" style="--swatch: #0b57d0" aria-label="Синий"></button>
+              <button class="swatch" type="button" data-color="#146c2e" style="--swatch: #146c2e" aria-label="Зелёный"></button>
+              <button class="swatch" type="button" data-color="#b05b00" style="--swatch: #b05b00" aria-label="Оранжевый"></button>
+              <button class="swatch" type="button" data-color="#984061" style="--swatch: #984061" aria-label="Розовый"></button>
+              <button id="accent-custom-swatch" class="swatch swatch-custom" type="button" title="Свой цвет" aria-label="Свой цвет"></button>
+            </div>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-default-section">Раздел при запуске</div>
+              <div class="settings-label-desc" data-i18n="settings-default-section-desc">Какой экран открывать при старте</div>
+            </div>
+            <div class="custom-mode-dropdown" id="default-section-dropdown">
+              <md-outlined-button id="default-section-btn" class="custom-mode-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
+                <span id="default-section-label">Макросы</span>
+              </md-outlined-button>
+              <div class="custom-mode-menu" id="default-section-menu" role="listbox" hidden>
+                <button type="button" class="custom-mode-option active" role="option" data-default-section="main">Макросы</button>
+                <button type="button" class="custom-mode-option" role="option" data-default-section="crosshair">Прицел</button>
+                <button type="button" class="custom-mode-option" role="option" data-default-section="fconfig">Конфиги</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-window-size">Размер окна</div>
+              <div class="settings-label-desc" data-i18n="settings-window-size-desc">Выберите удобный размер приложения</div>
+            </div>
+            <div class="custom-mode-dropdown" id="window-size-dropdown">
+              <md-outlined-button id="window-size-btn" class="custom-mode-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
+                <span id="window-size-label">1120 × 720</span>
+              </md-outlined-button>
+              <div class="custom-mode-menu" id="window-size-menu" role="listbox" hidden>
+                <button type="button" class="custom-mode-option" role="option" data-size="960x640">960 × 640</button>
+                <button type="button" class="custom-mode-option active" role="option" data-size="1120x720">1120 × 720</button>
+                <button type="button" class="custom-mode-option" role="option" data-size="1280x800">1280 × 800</button>
+                <button type="button" class="custom-mode-option" role="option" data-size="1440x900">1440 × 900</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-xhair-bg">Фон прицелов</div>
+              <div class="settings-label-desc" data-i18n="settings-xhair-bg-desc">Фон превью в редакторе, прицелах и наборах</div>
+            </div>
+            <div class="custom-mode-dropdown" id="xhair-default-bg-dropdown">
+              <md-outlined-button id="xhair-default-bg-btn" class="custom-mode-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
+                <span id="xhair-default-bg-label">Тёмный</span>
+              </md-outlined-button>
+              <div class="custom-mode-menu" id="xhair-default-bg-menu" role="listbox" hidden>
+                <button type="button" class="custom-mode-option active" role="option" data-xhair-default-bg="dark">Тёмный</button>
+                <button type="button" class="custom-mode-option" role="option" data-xhair-default-bg="light">Светлый</button>
+                <button type="button" class="custom-mode-option" role="option" data-xhair-default-bg="sky">Небо</button>
+                <button type="button" class="custom-mode-option" role="option" data-xhair-default-bg="grass">Трава</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section settings-section--spaced">
+        <h2 class="settings-title" data-i18n="settings-controls">Управление</h2>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-toggle">Активация / деактивация</div>
+              <div class="settings-label-desc" data-i18n="settings-toggle-desc">Глобальная кнопка переключения макроса</div>
+            </div>
+            <md-outlined-button class="bind-btn" data-bind="toggle-hotkey">F8</md-outlined-button>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-notify">Уведомления</div>
+              <div class="settings-label-desc" data-i18n="settings-notify-desc">Показывать оверлей при вкл/выкл макросов</div>
+            </div>
+            <md-switch id="notifications-switch" selected aria-label="Уведомления"></md-switch>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-pos">Позиция оверлея</div>
+              <div class="settings-label-desc" data-i18n="settings-pos-desc">Расположение уведомления на экране</div>
+            </div>
+            <md-outlined-segmented-button-set id="overlay-pos-switch" class="compact-segmented">
+              <md-outlined-segmented-button label="Сверху" no-checkmark data-pos="top"></md-outlined-segmented-button>
+              <md-outlined-segmented-button label="Снизу" no-checkmark selected data-pos="bottom"></md-outlined-segmented-button>
+            </md-outlined-segmented-button-set>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-discord-rpc">Discord Rich Presence</div>
+              <div class="settings-label-desc" data-i18n="settings-discord-rpc-desc">Показывать активность StormHub в профиле Discord</div>
+            </div>
+            <md-switch id="discord-rpc-switch" selected aria-label="Discord Rich Presence"></md-switch>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-game-filter">Только в игре</div>
+              <div class="settings-label-desc" data-i18n="settings-game-filter-desc">Автоотключение макросов вне Fortnite</div>
+            </div>
+            <md-switch id="game-filter-switch" aria-label="Только в игре"></md-switch>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-game-app">Приложение</div>
+              <div class="settings-label-desc" data-i18n="settings-game-app-desc">Игры, в которых активны макросы</div>
+            </div>
+            <div class="custom-mode-dropdown" id="game-filter-dropdown">
+              <md-outlined-button id="game-filter-btn" class="custom-mode-btn" type="button">
+                <span id="game-filter-btn-label">Fortnite</span>
+              </md-outlined-button>
+              <div id="game-filter-menu" class="custom-mode-menu" hidden>
+                <div class="custom-mode-option game-app-option active">
+                  <span class="game-app-name">Fortnite</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section settings-section--spaced">
+        <h2 class="settings-title" data-i18n="settings-cfg-title">Конфиг Fortnite</h2>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-cfg-ro">Только чтение (Read-only)</div>
+              <div class="settings-label-desc" id="settings-cfg-status">...</div>
+            </div>
+            <md-switch id="settings-cfg-ro"></md-switch>
+          </div>
+          <div class="settings-divider"></div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title">GameUserSettings.ini</div>
+              <div class="settings-label-desc" data-i18n="settings-cfg-file-desc">Открыть файл или папку конфига</div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <md-outlined-button id="btn-cfg-open-file" data-i18n="settings-cfg-open">Открыть конфиг</md-outlined-button>
+              <md-outlined-button id="btn-cfg-folder" data-i18n="settings-cfg-folder">Открыть папку</md-outlined-button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h2 class="settings-title" data-i18n="settings-about">О приложении</h2>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-repo">Репозиторий GitHub</div>
+              <div class="settings-label-desc">github.com/Molly1337q/StormHub</div>
+            </div>
+            <a class="settings-link-btn" href="https://github.com/Molly1337q/StormHub" target="_blank" rel="noopener noreferrer">
+              <md-outlined-button type="button">
+                <span data-i18n="settings-open">Открыть</span>
+              </md-outlined-button>
+            </a>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-bug">Сообщить об ошибке / предложить идею</div>
+              <div class="settings-label-desc" data-i18n="settings-bug-desc">Открыть страницу Issues на GitHub</div>
+            </div>
+            <a class="settings-link-btn" href="https://github.com/Molly1337q/StormHub/issues" target="_blank" rel="noopener noreferrer">
+              <md-outlined-button type="button">
+                <span data-i18n="settings-open">Открыть</span>
+              </md-outlined-button>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+        <section id="page-crosshair" class="container sidebar-section-page" data-section-page="crosshair" hidden>
+          <div id="xhair-tab-editor">
+            <div class="xhair-top-grid">
+              <div class="crosshair-preview-card" id="crosshair-preview-card" data-bg="dark">
+                <svg id="crosshair-preview-svg" class="crosshair-preview-svg" viewBox="0 0 220 220" shape-rendering="geometricPrecision" aria-hidden="true"></svg>
+                <button type="button" id="xhair-center-guide-btn" class="xhair-center-guide-btn" title="Показать центр экрана" aria-label="Показать центр экрана" aria-pressed="false">
+                  <span class="material-symbols-rounded" aria-hidden="true">filter_center_focus</span>
+                </button>
+                <div class="xhair-bg-switcher" aria-label="Фон превью">
+                  <button type="button" class="xhair-bg-dot is-active" data-bg="dark" style="--bg:#181a1f" title="Тёмный"></button>
+                  <button type="button" class="xhair-bg-dot" data-bg="light" style="--bg:#e2e5ea" title="Светлый"></button>
+                  <button type="button" class="xhair-bg-dot" data-bg="sky" style="--bg:#5b8ec9" title="Небо"></button>
+                  <button type="button" class="xhair-bg-dot" data-bg="grass" style="--bg:#3a6b48" title="Трава"></button>
+                  <button type="button" id="xhair-bg-custom-btn" class="xhair-bg-dot xhair-bg-dot-custom" data-bg="custom" title="Свой фон (Ctrl+V или файл)" aria-label="Свой фон">+</button>
+                </div>
+              </div>
+
+              <div class="xhair-top-right">
+                <div class="settings-card">
+                  <div class="settings-row">
+                    <div class="settings-label">
+                      <div class="settings-label-title" data-i18n="xhair-enable">Включить прицел</div>
+                      <div class="settings-label-desc" data-i18n="xhair-enable-desc">Оверлей поверх игр и рабочего стола</div>
+                    </div>
+                    <md-switch id="xhair-enabled-switch" aria-label="Включить прицел"></md-switch>
+                  </div>
+
+                  <div class="settings-divider"></div>
+
+                  <div class="settings-row" id="xhair-fixed-slot-row">
+                    <div class="settings-label">
+                      <div class="settings-label-title" data-i18n="xhair-fixed-slot">Фиксированный прицел</div>
+                      <div class="settings-label-desc" data-i18n="xhair-fixed-slot-desc">Выбранный слот используется всегда</div>
+                    </div>
+                    <md-switch id="xhair-slot-switch-toggle" aria-label="Фиксированный прицел"></md-switch>
+                  </div>
+
+                  <div class="settings-divider" id="xhair-fixed-slot-divider"></div>
+
+                  <div class="settings-row">
+                    <div class="settings-label">
+                      <div class="settings-label-title" data-i18n="xhair-toggle-key">Клавиша вкл/выкл</div>
+                      <div class="settings-label-desc" data-i18n="xhair-toggle-key-desc">Быстрое скрытие и показ прицела</div>
+                    </div>
+                    <md-outlined-button id="xhair-toggle-key-btn" class="bind-btn" data-bind="xhair-toggle">—</md-outlined-button>
+                  </div>
+                </div>
+
+                <div class="xhair-slot-strip" id="xhair-slot-strip"></div>
+              </div>
+            </div>
+
+            <div class="xhair-editor-grid">
+              <div class="xhair-editor-col">
+                <div class="settings-section">
+                  <div class="settings-card xhair-layers-card">
+                    <div id="xhair-layers-list" class="xhair-layers-list"></div>
+                    <button type="button" id="xhair-add-layer-btn" class="xhair-add-layer-bottom">
+                      <span class="material-symbols-rounded" aria-hidden="true">add</span>
+                      <span data-i18n="xhair-add-layer">Добавить слой</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="settings-section">
+                  <div class="settings-card">
+                    <div class="settings-row">
+                      <div class="settings-label">
+                        <div class="settings-label-title" data-i18n="xhair-slot-name">Название</div>
+                      </div>
+                      <input id="xhair-slot-name-input" class="xhair-name-input" type="text" maxlength="24" placeholder="Введите название..." />
+                    </div>
+
+                    <div class="settings-divider"></div>
+
+                    <div class="settings-row">
+                      <div class="settings-label">
+                        <div class="settings-label-title" data-i18n="xhair-slot-key">Клавиша слота</div>
+                      </div>
+                      <md-outlined-button id="xhair-slot-key-btn" class="bind-btn" data-bind="xhair-slot-active">1</md-outlined-button>
+                    </div>
+
+                    <div class="settings-divider"></div>
+
+                    <div class="settings-row">
+                      <div class="settings-label">
+                        <div class="settings-label-title" data-i18n="xhair-slot-active">Слот активен</div>
+                      </div>
+                      <md-switch id="xhair-slot-enabled-switch" selected aria-label="Слот активен"></md-switch>
+                    </div>
+
+                    <div class="settings-divider"></div>
+
+                    <div class="settings-row">
+                      <div class="settings-label">
+                        <div class="settings-label-title" data-i18n="xhair-slot-show">Показывать прицел</div>
+                      </div>
+                      <md-switch id="xhair-slot-show-switch" selected aria-label="Показывать прицел"></md-switch>
+                    </div>
+
+                    <div class="settings-divider"></div>
+
+                    <div class="settings-row">
+                      <div class="settings-label">
+                        <div class="settings-label-title" data-i18n="xhair-slot-hold-enabled">Прицеливание (Aim)</div>
+                      </div>
+                      <md-switch id="xhair-slot-hold-enabled-switch" aria-label="Прицеливание (Aim)"></md-switch>
+                    </div>
+
+                    <div id="xhair-slot-hold-details" hidden>
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-slot-hold-key">Клавиша Aim</div>
+                        </div>
+                        <md-outlined-button id="xhair-slot-hold-key-btn" class="bind-btn" data-bind="xhair-slot-hold">—</md-outlined-button>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-slot-hold-mode">Режим</div>
+                        </div>
+                        <md-outlined-segmented-button-set id="xhair-slot-hold-mode-switch" class="compact-segmented">
+                          <md-outlined-segmented-button label="Скрывать" no-checkmark selected data-hold-mode="hide"></md-outlined-segmented-button>
+                          <md-outlined-segmented-button label="Показывать" no-checkmark data-hold-mode="show"></md-outlined-segmented-button>
+                        </md-outlined-segmented-button-set>
+                      </div>
+                    </div>
+
+                    <div class="settings-divider"></div>
+
+                    <div class="settings-row">
+                      <div class="xhair-btn-group xhair-btn-group--full">
+                        <input id="xhair-json-import-input" type="file" accept=".json,application/json" hidden />
+                        <md-outlined-button id="xhair-json-import-btn" type="button">
+                          <span data-i18n="xhair-pack-import">Импорт</span>
+                        </md-outlined-button>
+                        <md-outlined-button id="xhair-export-json-btn" type="button">
+                          <span data-i18n="xhair-pack-export">Экспорт</span>
+                        </md-outlined-button>
+                        <md-outlined-button id="xhair-paste-code-btn" type="button">
+                          <span data-i18n="xhair-paste-short">Код</span>
+                        </md-outlined-button>
+                        <md-outlined-button id="xhair-save-preset-btn" type="button">
+                          <span data-i18n="xhair-save-preset">Сохранить</span>
+                        </md-outlined-button>
+                        <md-outlined-button id="xhair-copy-all-btn" type="button">
+                          <span data-i18n="xhair-copy-btn">На все слоты</span>
+                        </md-outlined-button>
+                        <md-outlined-button id="xhair-reset-btn" type="button">
+                          <span data-i18n="xhair-reset-btn">Сбросить</span>
+                        </md-outlined-button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="xhair-editor-col">
+                <div class="settings-section">
+                  <div class="xhair-inspector-tabs" id="xhair-inspector-tabs">
+                    <button type="button" class="xhair-itab is-active" data-itab="look" data-i18n="xhair-itab-look">Вид</button>
+                    <button type="button" class="xhair-itab" data-itab="outline" data-i18n="xhair-itab-outline">Обводка</button>
+                    <button type="button" class="xhair-itab" data-itab="motion" data-i18n="xhair-itab-motion">Сдвиг</button>
+                    <button type="button" class="xhair-itab" data-itab="global" data-i18n="xhair-itab-global">Общие</button>
+                  </div>
+
+                  <div class="settings-card" id="xhair-layer-props-card">
+                    <!-- Tab: Вид -->
+                    <div class="xhair-ipane" data-ipane="look">
+                      <div class="settings-row xhair-row-stack">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-style">Форма</div>
+                        </div>
+                        <md-outlined-segmented-button-set id="xhair-style-switch" class="compact-segmented">
+                          <md-outlined-segmented-button label="+" no-checkmark selected data-style="cross"></md-outlined-segmented-button>
+                          <md-outlined-segmented-button label="•" no-checkmark data-style="dot"></md-outlined-segmented-button>
+                          <md-outlined-segmented-button label="○" no-checkmark data-style="circle"></md-outlined-segmented-button>
+                          <md-outlined-segmented-button label="×" no-checkmark data-style="x_cross"></md-outlined-segmented-button>
+                          <md-outlined-segmented-button label="∧" no-checkmark data-style="chevron"></md-outlined-segmented-button>
+                          <md-outlined-segmented-button label="◇" no-checkmark data-style="diamond"></md-outlined-segmented-button>
+                          <md-outlined-segmented-button label="[]" no-checkmark data-style="brackets"></md-outlined-segmented-button>
+                          <md-outlined-segmented-button label="IMG" no-checkmark data-style="image"></md-outlined-segmented-button>
+                        </md-outlined-segmented-button-set>
+                      </div>
+
+                      <div class="xhair-prop-group" data-for="cross">
+                        <div class="settings-divider"></div>
+                        <div class="settings-row">
+                          <div class="settings-label">
+                            <div class="settings-label-title" data-i18n="xhair-tshape">Убрать верхнюю линию (T)</div>
+                          </div>
+                          <md-switch id="xhair-tshape-switch" aria-label="Убрать верхнюю линию"></md-switch>
+                        </div>
+                      </div>
+
+                      <div class="xhair-prop-group" data-for="image">
+                        <div class="settings-divider"></div>
+                        <div class="settings-row">
+                          <div class="settings-label">
+                            <div class="settings-label-title" data-i18n="xhair-image">Изображение</div>
+                            <div class="settings-label-desc" data-i18n="xhair-image-desc">SVG, PNG, JPG, GIF или WebP</div>
+                          </div>
+                          <div class="xhair-image-controls">
+                            <input id="xhair-image-input" type="file" accept=".svg,.png,.jpg,.jpeg,.gif,.webp,image/svg+xml,image/png,image/jpeg,image/gif,image/webp" hidden />
+                            <md-outlined-button id="xhair-image-btn" type="button">
+                              <span data-i18n="xhair-image-import">Выбрать</span>
+                            </md-outlined-button>
+                          </div>
+                        </div>
+
+                        <div class="settings-divider"></div>
+
+                        <div class="settings-row">
+                          <div class="settings-label">
+                            <div class="settings-label-title" data-i18n="xhair-aspect">Соотношение сторон</div>
+                          </div>
+                          <md-outlined-segmented-button-set id="xhair-aspect-switch" class="compact-segmented">
+                            <md-outlined-segmented-button label="Ориг." no-checkmark selected data-aspect="original"></md-outlined-segmented-button>
+                            <md-outlined-segmented-button label="1:1" no-checkmark data-aspect="square"></md-outlined-segmented-button>
+                          </md-outlined-segmented-button-set>
+                        </div>
+
+                        <div class="settings-divider"></div>
+
+                        <div class="settings-row xhair-slider-row">
+                          <div class="settings-label">
+                            <div class="settings-label-title" data-i18n="xhair-img-radius">Закругление</div>
+                          </div>
+                          <div class="delay-control">
+                            <md-slider id="xhair-img-radius-slider" min="0" max="50" step="1" value="0" labeled></md-slider>
+                            <label class="delay-input-box">
+                              <input id="xhair-img-radius-input" class="delay-input" type="number" step="any" value="0" />
+                              <span>%</span>
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="xhair-prop-group" data-for="shape">
+                        <div class="settings-divider"></div>
+                        <div class="settings-row">
+                          <div class="settings-label">
+                            <div class="settings-label-title" data-i18n="xhair-color">Цвет</div>
+                          </div>
+                          <div class="accent-swatches" id="xhair-color-swatches">
+                            <button class="swatch active" type="button" data-color="#00ff88" style="--swatch: #00ff88" aria-label="Зелёный"></button>
+                            <button class="swatch" type="button" data-color="#00e5ff" style="--swatch: #00e5ff" aria-label="Голубой"></button>
+                            <button class="swatch" type="button" data-color="#ff3b30" style="--swatch: #ff3b30" aria-label="Красный"></button>
+                            <button class="swatch" type="button" data-color="#ffd60a" style="--swatch: #ffd60a" aria-label="Жёлтый"></button>
+                            <button class="swatch" type="button" data-color="#ffffff" style="--swatch: #ffffff" aria-label="Белый"></button>
+                            <button class="swatch" type="button" data-color="#000000" style="--swatch: #000000" aria-label="Чёрный"></button>
+                            <label class="swatch swatch-custom xhair-custom-color" title="Свой цвет" aria-label="Свой цвет">
+                              <input id="xhair-custom-color-input" type="color" value="#00ff88" />
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row xhair-slider-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-opacity">Прозрачность</div>
+                        </div>
+                        <div class="delay-control">
+                          <md-slider id="xhair-opacity-slider" min="10" max="100" step="5" value="100" labeled></md-slider>
+                          <label class="delay-input-box">
+                            <input id="xhair-opacity-input" class="delay-input" type="number" step="any" value="100" />
+                            <span>%</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row xhair-slider-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-size">Размер</div>
+                        </div>
+                        <div class="delay-control">
+                          <md-slider id="xhair-size-slider" min="2" max="40" step="1" value="10" labeled></md-slider>
+                          <label class="delay-input-box">
+                            <input id="xhair-size-input" class="delay-input" type="number" step="any" value="10" />
+                            <span>px</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div class="xhair-prop-group" data-for="thick">
+                        <div class="settings-divider"></div>
+                        <div class="settings-row xhair-slider-row">
+                          <div class="settings-label">
+                            <div class="settings-label-title" data-i18n="xhair-thickness">Толщина</div>
+                          </div>
+                          <div class="delay-control">
+                            <md-slider id="xhair-thickness-slider" min="1" max="10" step="1" value="2" labeled></md-slider>
+                            <label class="delay-input-box">
+                              <input id="xhair-thickness-input" class="delay-input" type="number" step="any" value="2" />
+                              <span>px</span>
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="xhair-prop-group" data-for="gap">
+                        <div class="settings-divider"></div>
+                        <div class="settings-row xhair-slider-row">
+                          <div class="settings-label">
+                            <div class="settings-label-title" data-i18n="xhair-gap">Зазор</div>
+                          </div>
+                          <div class="delay-control">
+                            <md-slider id="xhair-gap-slider" min="0" max="20" step="1" value="4" labeled></md-slider>
+                            <label class="delay-input-box">
+                              <input id="xhair-gap-input" class="delay-input" type="number" step="any" value="4" />
+                              <span>px</span>
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Tab: Обводка -->
+                    <div class="xhair-ipane" data-ipane="outline" hidden>
+                      <div class="settings-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-outline">Обводка</div>
+                        </div>
+                        <md-switch id="xhair-outline-switch" selected aria-label="Обводка"></md-switch>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-outline-color">Цвет обводки</div>
+                        </div>
+                        <label class="swatch swatch-custom xhair-inline-color" id="xhair-outline-color-label" title="Цвет обводки">
+                          <input id="xhair-outline-color-input" type="color" value="#000000" />
+                        </label>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row xhair-slider-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-outline-thick">Толщина обводки</div>
+                        </div>
+                        <div class="delay-control">
+                          <md-slider id="xhair-outline-thick-slider" min="1" max="4" step="0.5" value="1" labeled></md-slider>
+                          <label class="delay-input-box">
+                            <input id="xhair-outline-thick-input" class="delay-input" type="number" step="any" value="1" />
+                            <span>px</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row xhair-slider-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-outline-opacity">Прозрачность обводки</div>
+                        </div>
+                        <div class="delay-control">
+                          <md-slider id="xhair-outline-opacity-slider" min="10" max="100" step="5" value="85" labeled></md-slider>
+                          <label class="delay-input-box">
+                            <input id="xhair-outline-opacity-input" class="delay-input" type="number" step="any" value="85" />
+                            <span>%</span>
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Tab: Сдвиг (только текущий слой) -->
+                    <div class="xhair-ipane" data-ipane="motion" hidden>
+                      <div class="settings-row xhair-slider-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-offset-x">Сдвиг X</div>
+                        </div>
+                        <div class="delay-control">
+                          <md-slider id="xhair-offset-x-slider" min="-50" max="50" step="1" value="0" labeled></md-slider>
+                          <label class="delay-input-box">
+                            <input id="xhair-offset-x-input" class="delay-input" type="number" step="any" value="0" />
+                            <span>px</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row xhair-slider-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-offset-y">Сдвиг Y</div>
+                        </div>
+                        <div class="delay-control">
+                          <md-slider id="xhair-offset-y-slider" min="-50" max="50" step="1" value="0" labeled></md-slider>
+                          <label class="delay-input-box">
+                            <input id="xhair-offset-y-input" class="delay-input" type="number" step="any" value="0" />
+                            <span>px</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row xhair-slider-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-rotation">Поворот</div>
+                        </div>
+                        <div class="delay-control">
+                          <md-slider id="xhair-layer-rotation-slider" min="0" max="360" step="1" value="0" labeled></md-slider>
+                          <label class="delay-input-box">
+                            <input id="xhair-layer-rotation-input" class="delay-input" type="number" step="any" value="0" />
+                            <span>°</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div id="xhair-layer-spin-section">
+                        <div class="settings-divider"></div>
+
+                        <div class="settings-row">
+                          <div class="settings-label">
+                            <div class="settings-label-title" data-i18n="xhair-spin">Вращение</div>
+                          </div>
+                          <md-switch id="xhair-layer-spin-switch" aria-label="Вращение слоя"></md-switch>
+                        </div>
+
+                        <div class="settings-divider"></div>
+
+                        <div class="settings-row">
+                          <div class="settings-label">
+                            <div class="settings-label-title" data-i18n="xhair-spin-dir">Сторона вращения</div>
+                          </div>
+                          <md-outlined-segmented-button-set id="xhair-layer-spin-dir-switch" class="compact-segmented">
+                            <md-outlined-segmented-button label="По час." no-checkmark selected data-dir="cw"></md-outlined-segmented-button>
+                            <md-outlined-segmented-button label="Против" no-checkmark data-dir="ccw"></md-outlined-segmented-button>
+                          </md-outlined-segmented-button-set>
+                        </div>
+
+                        <div class="settings-divider"></div>
+
+                        <div class="settings-row">
+                          <div class="settings-label">
+                            <div class="settings-label-title" data-i18n="xhair-spin-pivot">Точка вращения</div>
+                          </div>
+                          <md-outlined-segmented-button-set id="xhair-layer-spin-pivot-switch" class="compact-segmented">
+                            <md-outlined-segmented-button label="Центр экрана" no-checkmark data-pivot="center"></md-outlined-segmented-button>
+                            <md-outlined-segmented-button label="Центр картинки" no-checkmark selected data-pivot="self"></md-outlined-segmented-button>
+                          </md-outlined-segmented-button-set>
+                        </div>
+
+                        <div class="settings-divider"></div>
+
+                        <div class="settings-row xhair-slider-row">
+                          <div class="settings-label">
+                            <div class="settings-label-title" data-i18n="xhair-spin-speed">Скорость вращения</div>
+                          </div>
+                          <div class="delay-control">
+                            <md-slider id="xhair-layer-spin-speed-slider" min="10" max="720" step="10" value="90" labeled></md-slider>
+                            <label class="delay-input-box">
+                              <input id="xhair-layer-spin-speed-input" class="delay-input" type="number" step="any" value="90" />
+                              <span>°/с</span>
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Tab: Общие (настройки на весь прицел) -->
+                    <div class="xhair-ipane" data-ipane="global" hidden>
+                      <div class="settings-row xhair-slider-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-global-offset-x">Сдвиг X</div>
+                        </div>
+                        <div class="delay-control">
+                          <md-slider id="xhair-global-offset-x-slider" min="-50" max="50" step="1" value="0" labeled></md-slider>
+                          <label class="delay-input-box">
+                            <input id="xhair-global-offset-x-input" class="delay-input" type="number" step="any" value="0" />
+                            <span>px</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row xhair-slider-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-global-offset-y">Сдвиг Y</div>
+                        </div>
+                        <div class="delay-control">
+                          <md-slider id="xhair-global-offset-y-slider" min="-50" max="50" step="1" value="0" labeled></md-slider>
+                          <label class="delay-input-box">
+                            <input id="xhair-global-offset-y-input" class="delay-input" type="number" step="any" value="0" />
+                            <span>px</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row xhair-slider-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-rotation">Поворот слота</div>
+                        </div>
+                        <div class="delay-control">
+                          <md-slider id="xhair-rotation-slider" min="0" max="360" step="1" value="0" labeled></md-slider>
+                          <label class="delay-input-box">
+                            <input id="xhair-rotation-input" class="delay-input" type="number" step="any" value="0" />
+                            <span>°</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-spin">Вращение</div>
+                        </div>
+                        <md-switch id="xhair-spin-switch" aria-label="Вращение"></md-switch>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-spin-dir">Сторона вращения</div>
+                        </div>
+                        <md-outlined-segmented-button-set id="xhair-spin-dir-switch" class="compact-segmented">
+                          <md-outlined-segmented-button label="По час." no-checkmark selected data-dir="cw"></md-outlined-segmented-button>
+                          <md-outlined-segmented-button label="Против" no-checkmark data-dir="ccw"></md-outlined-segmented-button>
+                        </md-outlined-segmented-button-set>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-spin-pivot">Точка вращения</div>
+                        </div>
+                        <md-outlined-segmented-button-set id="xhair-spin-pivot-switch" class="compact-segmented">
+                          <md-outlined-segmented-button label="Центр экрана" no-checkmark selected data-pivot="center"></md-outlined-segmented-button>
+                          <md-outlined-segmented-button label="Центр картинки" no-checkmark data-pivot="self"></md-outlined-segmented-button>
+                        </md-outlined-segmented-button-set>
+                      </div>
+
+                      <div class="settings-divider"></div>
+
+                      <div class="settings-row xhair-slider-row">
+                        <div class="settings-label">
+                          <div class="settings-label-title" data-i18n="xhair-spin-speed">Скорость вращения</div>
+                        </div>
+                        <div class="delay-control">
+                          <md-slider id="xhair-spin-speed-slider" min="10" max="720" step="10" value="90" labeled></md-slider>
+                          <label class="delay-input-box">
+                            <input id="xhair-spin-speed-input" class="delay-input" type="number" step="any" value="90" />
+                            <span>°/с</span>
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="xhair-tab-presets" hidden>
+            <div id="xhair-presets-crosshairs-pane">
+              <div id="xhair-presets-grid" class="xhair-presets-grid"></div>
+            </div>
+
+            <div id="xhair-presets-profiles-pane" hidden>
+              <div id="xhair-profiles-grid" class="xhair-profiles-grid"></div>
+            </div>
+          </div>
+
+          <div id="xhair-tab-slots" hidden>
+            <div id="xhair-slots-overview" class="xhair-slots-overview"></div>
+          </div>
+        </section>
+
+        <section id="page-fconfig" class="container sidebar-section-page" data-section-page="fconfig" hidden>
+          <div id="fconfig-tab-configs" class="presets-grid"></div>
+          <div id="fconfig-tab-res" class="presets-grid" hidden></div>
+        </section>
+      </div>
+    </div>
+    <div id="macro-toast" class="macro-toast" aria-live="polite">
+      <span class="status-dot"></span>
+      <span id="macro-toast-text">Макросы включены</span>
+    </div>
+
+    <div id="custom-ctx-menu" class="custom-ctx-menu" role="menu" aria-hidden="true" hidden></div>
+
+    <div id="path-picker-backdrop" class="path-picker-backdrop" hidden>
+      <div class="path-picker-modal" role="dialog" aria-modal="true" aria-labelledby="path-picker-title">
+        <div class="path-picker-header">
+          <div class="path-picker-title-wrap">
+            <span class="material-symbols-rounded path-picker-header-icon">folder_open</span>
+            <h3 id="path-picker-title" class="path-picker-title">Выбор папки</h3>
+          </div>
+          <button type="button" id="path-picker-close" class="path-picker-icon-btn" aria-label="Закрыть">
+            <span class="material-symbols-rounded">close</span>
+          </button>
+        </div>
+
+        <div class="path-picker-bar">
+          <button type="button" id="path-picker-up" class="path-picker-icon-btn" title="Вверх" aria-label="Вверх">
+            <span class="material-symbols-rounded">arrow_upward</span>
+          </button>
+          <input id="path-picker-path-input" class="path-picker-path-input" type="text" placeholder="Путь..." />
+          <button type="button" id="path-picker-mkdir" class="path-picker-icon-btn" title="Создать папку" aria-label="Создать папку">
+            <span class="material-symbols-rounded">create_new_folder</span>
+          </button>
+          <button type="button" id="path-picker-refresh" class="path-picker-icon-btn" title="Обновить" aria-label="Обновить">
+            <span class="material-symbols-rounded">refresh</span>
+          </button>
+        </div>
+
+        <div class="path-picker-body">
+          <aside class="path-picker-sidebar" id="path-picker-sidebar"></aside>
+          <div class="path-picker-main">
+            <div class="path-picker-search-row">
+              <span class="material-symbols-rounded path-picker-search-icon">search</span>
+              <input id="path-picker-search" class="path-picker-search" type="text" placeholder="Фильтр по имени..." />
+            </div>
+            <div class="path-picker-list" id="path-picker-list"></div>
+          </div>
+        </div>
+
+        <div class="path-picker-footer">
+          <div class="path-picker-selected" id="path-picker-selected">—</div>
+          <div class="path-picker-footer-btns">
+            <md-outlined-button id="path-picker-cancel" type="button">Отмена</md-outlined-button>
+            <md-filled-button id="path-picker-confirm" type="button">Выбрать</md-filled-button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/ui.js"></script>
+  </body>
+</html>
