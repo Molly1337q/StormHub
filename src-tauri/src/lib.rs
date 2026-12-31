@@ -5,6 +5,7 @@ mod edit_macro;
 mod fast_loot_macro;
 mod fconfig;
 mod overlay;
+mod zapret;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
@@ -120,9 +121,116 @@ fn update_game_filter(enabled: bool, processes: Vec<String>) {
   edit_macro::update_game_filter(enabled, processes);
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AutostartState {
+  enabled: bool,
+  start_minimized: bool,
+}
+
+#[cfg(target_os = "windows")]
+const AUTOSTART_REG_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+#[cfg(target_os = "windows")]
+const AUTOSTART_REG_NAME: &str = "StormHub";
+
 #[tauri::command]
-fn update_discord_rpc(enabled: bool, details: String, is_en: bool) {
-  discord_rpc::update(enabled, details, is_en);
+fn get_autostart_state() -> AutostartState {
+  #[cfg(target_os = "windows")]
+  {
+    use std::os::windows::process::CommandExt;
+    let out = std::process::Command::new("reg.exe")
+      .args(["query", AUTOSTART_REG_KEY, "/v", AUTOSTART_REG_NAME])
+      .creation_flags(0x0800_0000)
+      .output();
+    if let Ok(o) = out {
+      if o.status.success() {
+        let text = String::from_utf8_lossy(&o.stdout);
+        let minimized = text.to_lowercase().contains("--minimized");
+        return AutostartState {
+          enabled: true,
+          start_minimized: minimized,
+        };
+      }
+    }
+  }
+  AutostartState {
+    enabled: false,
+    start_minimized: false,
+  }
+}
+
+#[tauri::command]
+fn set_autostart(enabled: bool, start_minimized: bool) -> Result<AutostartState, String> {
+  #[cfg(target_os = "windows")]
+  {
+    use std::os::windows::process::CommandExt;
+    if enabled {
+      let exe = std::env::current_exe()
+        .map_err(|e| format!("Failed to get executable path: {e}"))?;
+      let value = if start_minimized {
+        format!("\"{}\" --minimized", exe.to_string_lossy())
+      } else {
+        format!("\"{}\"", exe.to_string_lossy())
+      };
+      let status = std::process::Command::new("reg.exe")
+        .args([
+          "add",
+          AUTOSTART_REG_KEY,
+          "/v",
+          AUTOSTART_REG_NAME,
+          "/t",
+          "REG_SZ",
+          "/d",
+          &value,
+          "/f",
+        ])
+        .creation_flags(0x0800_0000)
+        .status()
+        .map_err(|e| format!("Failed to update registry: {e}"))?;
+      if !status.success() {
+        return Err("Failed to enable autostart".to_string());
+      }
+      return Ok(AutostartState {
+        enabled: true,
+        start_minimized,
+      });
+    } else {
+      let _ = std::process::Command::new("reg.exe")
+        .args(["delete", AUTOSTART_REG_KEY, "/v", AUTOSTART_REG_NAME, "/f"])
+        .creation_flags(0x0800_0000)
+        .status();
+      return Ok(AutostartState {
+        enabled: false,
+        start_minimized,
+      });
+    }
+  }
+  #[cfg(not(target_os = "windows"))]
+  Ok(AutostartState {
+    enabled: false,
+    start_minimized,
+  })
+}
+
+#[tauri::command]
+fn update_discord_rpc(
+  enabled: bool,
+  details: String,
+  is_en: bool,
+  show_macros: Option<bool>,
+  show_crosshair: Option<bool>,
+  show_zapret: Option<bool>,
+  show_button: Option<bool>,
+) {
+  discord_rpc::update(discord_rpc::RpcOptions {
+    enabled,
+    details,
+    is_en,
+    show_macros: show_macros.unwrap_or(true),
+    show_crosshair: show_crosshair.unwrap_or(true),
+    show_zapret: show_zapret.unwrap_or(true),
+    show_button: show_button.unwrap_or(true),
+  });
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
@@ -496,7 +604,34 @@ pub fn run() {
       fconfig::save_preset,
       fconfig::update_preset,
       fconfig::delete_preset,
-      fconfig::apply_preset
+      fconfig::apply_preset,
+      zapret::zapret_detect_default_path,
+      zapret::zapret_get_status,
+      zapret::zapret_start_strategy,
+      zapret::zapret_start_service,
+      zapret::zapret_stop,
+      zapret::zapret_install_service,
+      zapret::zapret_remove_service,
+      zapret::zapret_set_game_filter,
+      zapret::zapret_set_ipset_mode,
+      zapret::zapret_set_youtube_ws,
+      zapret::zapret_set_check_updates,
+      zapret::zapret_replace_active_fake,
+      zapret::zapret_run_diagnostics,
+      zapret::zapret_check_targets,
+      zapret::zapret_update_check,
+      zapret::zapret_update_ipset,
+      zapret::zapret_open_folder,
+      zapret::zapret_read_list,
+      zapret::zapret_save_list,
+      zapret::zapret_update_hosts,
+      zapret::zapret_clear_discord_cache,
+      zapret::zapret_fix_conflicts,
+      zapret::zapret_run_tests_script,
+      zapret::zapret_run_full_benchmark,
+      zapret::zapret_cancel_benchmark,
+      get_autostart_state,
+      set_autostart
     ])
     .setup(|app| {
       edit_macro::init(app.handle().clone());
@@ -509,6 +644,8 @@ pub fn run() {
             .build(),
         )?;
       }
+
+      let start_minimized = std::env::args().any(|a| a == "--minimized");
 
       if let Some(window) = app.get_webview_window("main") {
         apply_no_sysmenu(&window);
@@ -525,12 +662,23 @@ pub fn run() {
             let _ = window.center();
           }
         }
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
+        if start_minimized {
+          let _ = window.hide();
+          discord_rpc::set_window_hidden(true);
+        } else {
+          let _ = window.unminimize();
+          let _ = window.show();
+          let _ = window.set_focus();
+        }
       }
 
-      let show_item = MenuItem::with_id(app, "show", "Свернуть", true, None::<&str>)?;
+      let show_item = MenuItem::with_id(
+        app,
+        "show",
+        if start_minimized { "Открыть" } else { "Свернуть" },
+        true,
+        None::<&str>,
+      )?;
       let _ = SHOW_ITEM.set(show_item.clone());
       let quit_item = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
       let tray_menu = Menu::with_items(app, &[&show_item, &quit_item])?;

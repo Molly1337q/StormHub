@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
+use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{mpsc, Mutex, OnceLock};
 use std::thread;
 use std::time::Instant;
@@ -34,19 +35,25 @@ use windows::Win32::Graphics::GdiPlus::{
   PixelOffsetModeHalf, PropertyItem, SmoothingModeAntiAlias, UnitPixel,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-  CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, GetSystemMetrics, KillTimer,
-  PostMessageW, RegisterClassW, SetTimer, SetWindowPos, ShowWindow, TranslateMessage, HWND_TOPMOST,
-  MSG, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SW_HIDE, SW_SHOWNOACTIVATE, ULW_ALPHA,
-  UpdateLayeredWindow, WM_APP, WM_TIMER, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-  WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+  CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, GetSystemMetrics,
+  KillTimer, PostMessageW, RegisterClassW, SetTimer, SetWindowPos, ShowWindow, TranslateMessage,
+  EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_SWITCHEND, HWND_TOPMOST, MSG,
+  SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE,
+  SW_SHOWNOACTIVATE, ULW_ALPHA, UpdateLayeredWindow, WINEVENT_OUTOFCONTEXT,
+  WINEVENT_SKIPOWNPROCESS, WM_APP, WM_DISPLAYCHANGE, WM_TIMER, WNDCLASSW, WS_EX_LAYERED,
+  WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
 const WM_UPDATE_CROSSHAIR: u32 = WM_APP + 2;
 const WM_SET_CENTER_GUIDE: u32 = WM_APP + 3;
 const WM_PRELOAD_CACHE: u32 = WM_APP + 4;
+const WM_RAISE_CROSSHAIR: u32 = WM_APP + 5;
 const TIMER_ANIM: usize = 1;
+const TIMER_REASSERT: usize = 2;
+const FOREGROUND_COOLDOWN_MS: u64 = 400;
 const WIN_SIZE: i32 = 400;
 const GUIDE_SIZE: i32 = 260;
 const PROPERTY_TAG_FRAME_DELAY: u32 = 0x5100;
@@ -811,7 +818,7 @@ fn config_needs_timer(visible: bool, cfg: &CrosshairConfig, img_cache: &ImageCac
 static STATE: OnceLock<Mutex<RuntimeState>> = OnceLock::new();
 static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
 static CROSSHAIR_TX: OnceLock<mpsc::Sender<(bool, CrosshairConfig)>> = OnceLock::new();
-static CROSSHAIR_HWND: OnceLock<isize> = OnceLock::new();
+static CROSSHAIR_HWND: AtomicIsize = AtomicIsize::new(0);
 static CENTER_GUIDE_VISIBLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static PRELOAD_QUEUE: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
 
@@ -821,6 +828,68 @@ fn preload_queue() -> &'static Mutex<Vec<String>> {
 
 fn state_lock() -> &'static Mutex<RuntimeState> {
   STATE.get_or_init(|| Mutex::new(RuntimeState::default()))
+}
+
+static LAST_FG_RAISE: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
+
+unsafe extern "system" fn foreground_event_hook(
+  _hook: HWINEVENTHOOK,
+  event: u32,
+  target_hwnd: HWND,
+  _id_object: i32,
+  _id_child: i32,
+  _thread_id: u32,
+  _event_time: u32,
+) {
+  if (event != EVENT_SYSTEM_FOREGROUND
+    && event != EVENT_SYSTEM_SWITCHEND
+    && event != EVENT_SYSTEM_MINIMIZEEND)
+    || !is_enabled()
+  {
+    return;
+  }
+  let raw_xhair = CROSSHAIR_HWND.load(Ordering::Relaxed);
+  if raw_xhair == 0 || target_hwnd.0 as isize == raw_xhair {
+    return;
+  }
+  let lock = LAST_FG_RAISE.get_or_init(|| Mutex::new(None));
+  if let Ok(mut guard) = lock.lock() {
+    let now = Instant::now();
+    if let Some(prev) = *guard {
+      if now.duration_since(prev).as_millis() < FOREGROUND_COOLDOWN_MS as u128 {
+        return;
+      }
+    }
+    *guard = Some(now);
+  }
+  unsafe {
+    let _ = PostMessageW(
+      Some(HWND(raw_xhair as *mut _)),
+      WM_RAISE_CROSSHAIR,
+      WPARAM(0),
+      LPARAM(0),
+    );
+  }
+}
+
+unsafe fn create_crosshair_window(hinstance: HINSTANCE, class_name: PCWSTR) -> HWND {
+  unsafe {
+    CreateWindowExW(
+      WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+      class_name,
+      w!("StormHub Crosshair"),
+      WS_POPUP,
+      0,
+      0,
+      WIN_SIZE,
+      WIN_SIZE,
+      None,
+      None,
+      Some(hinstance),
+      None,
+    )
+    .unwrap_or_default()
+  }
 }
 
 pub fn init(app: Option<AppHandle>) {
@@ -851,23 +920,8 @@ pub fn init(app: Option<AppHandle>) {
     };
     RegisterClassW(&wc);
 
-    let hwnd = CreateWindowExW(
-      WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-      class_name,
-      w!("StormHub Crosshair"),
-      WS_POPUP,
-      0,
-      0,
-      WIN_SIZE,
-      WIN_SIZE,
-      None,
-      None,
-      Some(hinstance),
-      None,
-    )
-    .unwrap_or_default();
-
-    let _ = CROSSHAIR_HWND.set(hwnd.0 as isize);
+    let mut hwnd = create_crosshair_window(hinstance, class_name);
+    CROSSHAIR_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
 
     let guide_class_name = w!("StormHubCenterGuideOverlay");
     let guide_wc = WNDCLASSW {
@@ -902,14 +956,14 @@ pub fn init(app: Option<AppHandle>) {
     let mut timer_active = false;
     let mut last_frame_sig: u64 = u64::MAX;
 
-    let sync_timer = |need: bool, active: &mut bool, tick: &mut Instant| {
+    let sync_timer = |need: bool, active: &mut bool, tick: &mut Instant, target: HWND| {
       if need != *active {
         *active = need;
         if *active {
           *tick = Instant::now();
-          SetTimer(Some(hwnd), TIMER_ANIM, 16, None);
+          SetTimer(Some(target), TIMER_ANIM, 16, None);
         } else {
-          let _ = KillTimer(Some(hwnd), TIMER_ANIM);
+          let _ = KillTimer(Some(target), TIMER_ANIM);
         }
       }
     };
@@ -923,11 +977,22 @@ pub fn init(app: Option<AppHandle>) {
       apply_render(hwnd, latest.0, &latest.1, &mut img_cache, &mut surface, spin_angle, 0);
       last_frame_sig = animation_frame_signature(&latest.1, &img_cache, 0);
       let need = config_needs_timer(latest.0, &latest.1, &img_cache);
-      sync_timer(need, &mut timer_active, &mut last_tick);
+      sync_timer(need, &mut timer_active, &mut last_tick, hwnd);
     }
     if CENTER_GUIDE_VISIBLE.load(std::sync::atomic::Ordering::Relaxed) {
       apply_center_guide(guide_hwnd, hwnd, true);
     }
+
+    let fg_hook = SetWinEventHook(
+      EVENT_SYSTEM_FOREGROUND,
+      EVENT_SYSTEM_MINIMIZEEND,
+      None,
+      Some(foreground_event_hook),
+      0,
+      0,
+      WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+    );
+    let mut reassert_step: u8 = 0;
 
     let mut msg = MSG::default();
     while GetMessageW(&mut msg, None, 0, 0).as_bool() {
@@ -945,7 +1010,7 @@ pub fn init(app: Option<AppHandle>) {
           apply_render(hwnd, latest.0, &latest.1, &mut img_cache, &mut surface, spin_angle, elapsed);
           last_frame_sig = animation_frame_signature(&latest.1, &img_cache, elapsed);
           let need = config_needs_timer(latest.0, &latest.1, &img_cache);
-          sync_timer(need, &mut timer_active, &mut last_tick);
+          sync_timer(need, &mut timer_active, &mut last_tick, hwnd);
         }
       } else if msg.message == WM_SET_CENTER_GUIDE {
         let show = CENTER_GUIDE_VISIBLE.load(std::sync::atomic::Ordering::Relaxed);
@@ -965,7 +1030,54 @@ pub fn init(app: Option<AppHandle>) {
           }
         }
         let need = config_needs_timer(latest.0, &latest.1, &img_cache);
-        sync_timer(need, &mut timer_active, &mut last_tick);
+        sync_timer(need, &mut timer_active, &mut last_tick, hwnd);
+      } else if msg.message == WM_RAISE_CROSSHAIR {
+        if latest.0 {
+          // One-shot stepped reasserts (250ms, 900ms, 1800ms) for borderless/FSO/DX12 focus changes.
+          reassert_step = 1;
+          SetTimer(Some(hwnd), TIMER_REASSERT, 250, None);
+        }
+      } else if msg.message == WM_TIMER && msg.wParam.0 == TIMER_REASSERT {
+        let _ = KillTimer(Some(hwnd), TIMER_REASSERT);
+        if latest.0 {
+          let elapsed = anim_start.elapsed().as_millis() as u64;
+          let _ = KillTimer(Some(hwnd), TIMER_ANIM);
+          timer_active = false;
+          let _ = ShowWindow(hwnd, SW_HIDE);
+          let _ = DestroyWindow(hwnd);
+
+          hwnd = create_crosshair_window(hinstance, class_name);
+          CROSSHAIR_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
+          surface.is_visible = false;
+          surface.last_win_px = 0;
+
+          apply_render(hwnd, true, &latest.1, &mut img_cache, &mut surface, spin_angle, elapsed);
+          last_frame_sig = animation_frame_signature(&latest.1, &img_cache, elapsed);
+          let _ = SetWindowPos(
+            hwnd,
+            Some(HWND_TOPMOST),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+          );
+          let need = config_needs_timer(latest.0, &latest.1, &img_cache);
+          sync_timer(need, &mut timer_active, &mut last_tick, hwnd);
+
+          // Schedule next one-shot step if needed (no continuous loop).
+          if reassert_step == 1 {
+            reassert_step = 2;
+            SetTimer(Some(hwnd), TIMER_REASSERT, 650, None);
+          } else if reassert_step == 2 {
+            reassert_step = 3;
+            SetTimer(Some(hwnd), TIMER_REASSERT, 900, None);
+          } else {
+            reassert_step = 0;
+          }
+        } else {
+          reassert_step = 0;
+        }
       } else if msg.message == WM_TIMER && msg.wParam.0 == TIMER_ANIM {
         if config_needs_timer(latest.0, &latest.1, &img_cache) {
           let now = Instant::now();
@@ -983,12 +1095,15 @@ pub fn init(app: Option<AppHandle>) {
             apply_render(hwnd, true, &latest.1, &mut img_cache, &mut surface, spin_angle, elapsed);
           }
         } else {
-          sync_timer(false, &mut timer_active, &mut last_tick);
+          sync_timer(false, &mut timer_active, &mut last_tick, hwnd);
         }
       } else {
         let _ = TranslateMessage(&msg);
         DispatchMessageW(&msg);
       }
+    }
+    if !fg_hook.is_invalid() {
+      let _ = UnhookWinEvent(fg_hook);
     }
     img_cache.clear();
   });
@@ -999,7 +1114,8 @@ fn push_render(visible: bool, cfg: CrosshairConfig) {
   if let Some(tx) = CROSSHAIR_TX.get() {
     let _ = tx.send((visible, cfg));
   }
-  if let Some(&raw) = CROSSHAIR_HWND.get() {
+  let raw = CROSSHAIR_HWND.load(Ordering::Relaxed);
+  if raw != 0 {
     unsafe {
       let _ = PostMessageW(
         Some(HWND(raw as *mut _)),
@@ -1014,7 +1130,8 @@ fn push_render(visible: bool, cfg: CrosshairConfig) {
 pub fn set_center_guide(show: bool) {
   CENTER_GUIDE_VISIBLE.store(show, std::sync::atomic::Ordering::Relaxed);
   init(None);
-  if let Some(&raw) = CROSSHAIR_HWND.get() {
+  let raw = CROSSHAIR_HWND.load(Ordering::Relaxed);
+  if raw != 0 {
     unsafe {
       let _ = PostMessageW(
         Some(HWND(raw as *mut _)),
@@ -1267,7 +1384,8 @@ pub fn update_state(dto: CrosshairStateDto) {
     if let Ok(mut q) = preload_queue().lock() {
       q.extend(preload_urls);
     }
-    if let Some(&raw) = CROSSHAIR_HWND.get() {
+    let raw = CROSSHAIR_HWND.load(Ordering::Relaxed);
+    if raw != 0 {
       unsafe {
         let _ = PostMessageW(
           Some(HWND(raw as *mut _)),
@@ -1896,5 +2014,13 @@ unsafe extern "system" fn wnd_proc(
   wparam: WPARAM,
   lparam: LPARAM,
 ) -> LRESULT {
+  if msg == WM_DISPLAYCHANGE && is_enabled() {
+    let raw_xhair = CROSSHAIR_HWND.load(Ordering::Relaxed);
+    if raw_xhair != 0 && hwnd.0 as isize == raw_xhair {
+      unsafe {
+        let _ = PostMessageW(Some(hwnd), WM_RAISE_CROSSHAIR, WPARAM(0), LPARAM(0));
+      }
+    }
+  }
   unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }

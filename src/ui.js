@@ -45,24 +45,55 @@ const tabMacros = document.getElementById('tab-macros');
 const modeSwitch = document.getElementById('mode-switch');
 const xhairModeSwitch = document.getElementById('xhair-mode-switch');
 const fconfigModeSwitch = document.getElementById('fconfig-mode-switch');
+const zapretModeSwitch = document.getElementById('zapret-mode-switch');
 const btnLaunchFnEl = document.getElementById('btn-launch-fn');
 const titlebarCenter = document.querySelector('.titlebar-center');
 const btnSettings = document.getElementById('btn-settings');
 let activeTab = 'presets';
 let activeXhairTab = 'editor';
 let activeFconfigTab = 'configs';
+let activeZapretTab = 'overview';
 let activeSection = 'main';
 
 function updateTopSwitchVisibility(mode) {
   const showMain = mode === 'main' || mode === true;
   const showXhair = mode === 'crosshair';
   const showFconfig = mode === 'fconfig';
+  const showZapret = mode === 'zapret';
   if (modeSwitch) modeSwitch.hidden = !showMain;
   if (xhairModeSwitch) xhairModeSwitch.hidden = !showXhair;
   if (fconfigModeSwitch) fconfigModeSwitch.hidden = !showFconfig;
+  if (zapretModeSwitch) zapretModeSwitch.hidden = !showZapret;
   if (btnLaunchFnEl) btnLaunchFnEl.hidden = !showFconfig;
-  titlebarCenter?.classList.toggle('is-hidden', !showMain && !showXhair && !showFconfig);
+  titlebarCenter?.classList.toggle('is-hidden', !showMain && !showXhair && !showFconfig && !showZapret);
 }
+
+function setZapretSwitchSelection(tabName) {
+  const pill = zapretModeSwitch?.querySelector('.floating-dock-pill');
+  let activeBtn = null;
+  zapretModeSwitch?.querySelectorAll('.floating-dock-btn').forEach((btn) => {
+    const isMatch = tabName ? btn.dataset.zapretTab === tabName : false;
+    btn.classList.toggle('is-active', isMatch);
+    if (isMatch) activeBtn = btn;
+  });
+  if (pill && activeBtn) {
+    pill.style.opacity = '1';
+    pill.style.width = `${activeBtn.offsetWidth}px`;
+    pill.style.transform = `translateX(${activeBtn.offsetLeft - 4}px)`;
+  }
+}
+
+zapretModeSwitch?.querySelectorAll('.floating-dock-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const next = btn.dataset.zapretTab || 'overview';
+    activeZapretTab = next;
+    setZapretSwitchSelection(next);
+    document.querySelectorAll('#page-zapret .zp-pane').forEach((pane) => {
+      pane.hidden = pane.id !== `zp-tab-${next}`;
+    });
+    window.__zapretOnTabChange?.(next);
+  });
+});
 
 function setFconfigSwitchSelection(tabName) {
   const pill = fconfigModeSwitch?.querySelector('.floating-dock-pill');
@@ -213,6 +244,20 @@ sidebarItems.forEach((item) => {
       }
       requestAnimationFrame(() => setFconfigSwitchSelection(activeFconfigTab));
       window.__fconfigOnOpen?.();
+    } else if (nextSection === 'zapret') {
+      pageSettings.hidden = true;
+      pageMain.hidden = true;
+      updateTopSwitchVisibility('zapret');
+      setModeSwitchSelection(null);
+      const target = document.querySelector(`.sidebar-section-page[data-section-page="${nextSection}"]`);
+      if (target) {
+        target.hidden = false;
+        target.classList.remove('page-entering');
+        void target.offsetWidth;
+        target.classList.add('page-entering');
+      }
+      requestAnimationFrame(() => setZapretSwitchSelection(activeZapretTab));
+      window.__zapretOnOpen?.();
     } else {
       pageSettings.hidden = true;
       pageMain.hidden = true;
@@ -787,6 +832,56 @@ const I18N = {
     'sidebar-main': 'Макросы',
     'sidebar-crosshair': 'Прицел',
     'sidebar-fconfig': 'Конфиги',
+    'sidebar-zapret': 'Zapret',
+    'zp-tab-overview': 'Главная',
+    'zp-tab-strategies': 'Стратегии',
+    'zp-tab-checks': 'Тесты',
+    'zp-tab-settings': 'Настройки',
+    'zp-install-service': 'Установить службу',
+    'zp-test-selected-title': 'Тест выбранной стратегии',
+    'zp-test-full-title': 'Полный тест стратегий',
+    'zp-test-full-desc': 'Рейтинг всех .bat внутри · Shift+клик — в консоли',
+    'zp-kpi-targets': 'Доступность',
+    'zp-kpi-latency': 'Средний пинг',
+    'zp-kpi-diag': 'Диагностика',
+    'zp-subtab-targets': 'Доступность',
+    'zp-subtab-bench': 'Рейтинг',
+    'zp-subtab-diag': 'Диагностика',
+    'zp-bench-title': 'Рейтинг стратегий',
+    'zp-bench-empty': 'Запустите полный тест, чтобы увидеть рейтинг стратегий',
+    'zp-stop': 'Остановить',
+    'zp-targets-title': 'Результаты проверки доступности',
+    'zp-targets-empty': 'Нажмите «Тест выбранной стратегии», чтобы проверить скорость и доступность узлов',
+    'zp-diag-title': 'Диагностика системы',
+    'zp-diag-run': 'Проверить систему',
+    'zp-diag-empty': 'Нажмите «Проверить систему», чтобы выполнить 12 проверок',
+    'zp-tools-title': 'Обслуживание',
+    'zp-tools-desc': 'Устранение конфликтующих служб и очистка кэша Discord',
+    'zp-fix-conflicts': 'Удалить конфликты',
+    'zp-clear-discord': 'Кэш Discord',
+    'zp-browse': 'Обзор',
+    'zp-gf-desc': 'Фильтрация игрового трафика по выбранным диапазонам портов',
+    'zp-gf-off': 'Отключён',
+    'zp-gf-tcp-only': 'Только TCP',
+    'zp-gf-udp-only': 'Только UDP',
+    'zp-tcp-ports': 'TCP порты',
+    'zp-udp-ports': 'UDP порты',
+    'zp-save': 'Сохранить',
+    'zp-update-gh': 'Обновить с GitHub',
+    'zp-ipset-loaded': 'Loaded (список)',
+    'zp-ipset-none': 'None (выкл)',
+    'zp-ipset-any': 'Any (все IP)',
+    'zp-ytws-desc': 'Режим обработки ClientHello для googlevideo.com',
+    'zp-fakes-title': 'Активные Fake-пакеты',
+    'zp-fakes-desc': 'Замена ACTIVE_DISCORD_UDP.bin и ACTIVE_GAME_UDP.bin из папки bin\\',
+    'zp-updates-title': 'Автопроверка обновлений',
+    'zp-check': 'Проверить',
+    'zp-hosts-title': 'Файл hosts',
+    'zp-check-update': 'Проверить / обновить',
+    'zp-lists-title': 'Редактор списков',
+    'zp-reset': 'Сбросить',
+    'zp-term-pick': 'Выбрать стратегию',
+    'zp-close': 'Закрыть',
     'fconfig-tab-configs': 'Конфиги',
     'fconfig-tab-res': 'Разрешение',
     'settings-cfg-title': 'Конфиг Fortnite',
@@ -906,6 +1001,14 @@ const I18N = {
     'settings-game-filter-desc': 'Автоотключение макросов вне Fortnite',
     'settings-discord-rpc': 'Discord Rich Presence',
     'settings-discord-rpc-desc': 'Показывать активность StormHub в профиле Discord',
+    'rpc-opt-macros': 'Макросы',
+    'rpc-opt-crosshair': 'Прицел',
+    'rpc-opt-fconfig': 'Конфиги',
+    'rpc-opt-button': 'Кнопка GitHub',
+    'settings-autostart': 'Автозапуск с Windows',
+    'settings-autostart-desc': 'Запускать StormHub при входе в систему',
+    'settings-start-minimized': 'Запускать свёрнутым в трей',
+    'settings-start-minimized-desc': 'При автозапуске открывать сразу в трее без окна',
     'settings-game-app': 'Приложение',
     'settings-game-app-desc': 'Игры, в которых активны макросы',
     'edit-select-title': 'Выделение',
@@ -949,6 +1052,14 @@ const I18N = {
     'settings-game-filter-desc': 'Auto-disable macros outside Fortnite',
     'settings-discord-rpc': 'Discord Rich Presence',
     'settings-discord-rpc-desc': 'Show StormHub activity in your Discord profile',
+    'rpc-opt-macros': 'Macros',
+    'rpc-opt-crosshair': 'Crosshair',
+    'rpc-opt-fconfig': 'Configs',
+    'rpc-opt-button': 'GitHub button',
+    'settings-autostart': 'Launch on startup',
+    'settings-autostart-desc': 'Start StormHub automatically with Windows',
+    'settings-start-minimized': 'Start minimized to tray',
+    'settings-start-minimized-desc': 'Open silently in the system tray on startup',
     'settings-game-app': 'Application',
     'settings-game-app-desc': 'Games where macros stay active',
     soon: 'Soon',
@@ -966,6 +1077,56 @@ const I18N = {
     'sidebar-main': 'Macros',
     'sidebar-crosshair': 'Crosshair',
     'sidebar-fconfig': 'Configs',
+    'sidebar-zapret': 'Zapret',
+    'zp-tab-overview': 'Home',
+    'zp-tab-strategies': 'Strategies',
+    'zp-tab-checks': 'Tests',
+    'zp-tab-settings': 'Settings',
+    'zp-install-service': 'Install service',
+    'zp-test-selected-title': 'Test selected strategy',
+    'zp-test-full-title': 'Full strategy test',
+    'zp-test-full-desc': 'In-app ranking of all .bat files · Shift+click — console',
+    'zp-kpi-targets': 'Reachability',
+    'zp-kpi-latency': 'Avg latency',
+    'zp-kpi-diag': 'Diagnostics',
+    'zp-subtab-targets': 'Reachability',
+    'zp-subtab-bench': 'Ranking',
+    'zp-subtab-diag': 'Diagnostics',
+    'zp-bench-title': 'Strategy ranking',
+    'zp-bench-empty': 'Run the full test to see the strategy ranking',
+    'zp-stop': 'Stop',
+    'zp-targets-title': 'Reachability results',
+    'zp-targets-empty': 'Click "Test selected strategy" to check speed and reachability',
+    'zp-diag-title': 'System diagnostics',
+    'zp-diag-run': 'Check system',
+    'zp-diag-empty': 'Click "Check system" to run 12 checks',
+    'zp-tools-title': 'Maintenance',
+    'zp-tools-desc': 'Remove conflicting services and clear Discord cache',
+    'zp-fix-conflicts': 'Fix conflicts',
+    'zp-clear-discord': 'Discord cache',
+    'zp-browse': 'Browse',
+    'zp-gf-desc': 'Filter game traffic by custom port ranges',
+    'zp-gf-off': 'Disabled',
+    'zp-gf-tcp-only': 'TCP only',
+    'zp-gf-udp-only': 'UDP only',
+    'zp-tcp-ports': 'TCP ports',
+    'zp-udp-ports': 'UDP ports',
+    'zp-save': 'Save',
+    'zp-update-gh': 'Update from GitHub',
+    'zp-ipset-loaded': 'Loaded (list)',
+    'zp-ipset-none': 'None (off)',
+    'zp-ipset-any': 'Any (all IPs)',
+    'zp-ytws-desc': 'ClientHello desync mode for googlevideo.com',
+    'zp-fakes-title': 'Active fake packets',
+    'zp-fakes-desc': 'Replace ACTIVE_DISCORD_UDP.bin and ACTIVE_GAME_UDP.bin in bin\\',
+    'zp-updates-title': 'Auto-check updates',
+    'zp-check': 'Check',
+    'zp-hosts-title': 'Hosts file',
+    'zp-check-update': 'Check / update',
+    'zp-lists-title': 'List editor',
+    'zp-reset': 'Reload',
+    'zp-term-pick': 'Select strategy',
+    'zp-close': 'Close',
     'fconfig-tab-configs': 'Configs',
     'fconfig-tab-res': 'Resolution',
     'settings-cfg-title': 'Fortnite Config',
@@ -1123,6 +1284,11 @@ function applyLanguage(lang) {
   if (typeof window.__fconfigRefreshLang === 'function') {
     try {
       window.__fconfigRefreshLang();
+    } catch {}
+  }
+  if (typeof window.__zapretRefreshLang === 'function') {
+    try {
+      window.__zapretRefreshLang();
     } catch {}
   }
   if (typeof applyDefaultSectionSwitchUI === 'function') {
@@ -2877,7 +3043,35 @@ document.querySelectorAll('.settings-link-btn').forEach((link) => {
 });
 
 const discordRpcSwitch = document.getElementById('discord-rpc-switch');
+const discordRpcOptionsWrap = document.getElementById('discord-rpc-options');
+const discordRpcOptBtns = document.querySelectorAll('#discord-rpc-options .rpc-chip');
 var discordRpcEnabled = localStorage.getItem('stormhub-discord-rpc') !== '0';
+
+const DEFAULT_RPC_OPTS = {
+  macros: true,
+  crosshair: true,
+  fconfig: true,
+  zapret: true,
+  button: true,
+};
+
+let discordRpcOpts = { ...DEFAULT_RPC_OPTS };
+try {
+  const saved = JSON.parse(localStorage.getItem('stormhub-discord-rpc-opts') || '{}');
+  if (saved && typeof saved === 'object') {
+    Object.keys(DEFAULT_RPC_OPTS).forEach((k) => {
+      if (typeof saved[k] === 'boolean') discordRpcOpts[k] = saved[k];
+    });
+  }
+} catch {}
+
+function applyDiscordRpcOptionsUI() {
+  if (discordRpcOptionsWrap) discordRpcOptionsWrap.hidden = !discordRpcEnabled;
+  discordRpcOptBtns.forEach((btn) => {
+    const key = btn.dataset.rpcOpt;
+    if (key) btn.classList.toggle('is-active', Boolean(discordRpcOpts[key]));
+  });
+}
 
 function getDiscordRpcDetails() {
   const isEn = currentLang === 'en';
@@ -2886,11 +3080,18 @@ function getDiscordRpcDetails() {
   }
   const active = document.querySelector('.sidebar-item.is-active')?.dataset.section || 'main';
   if (active === 'crosshair') {
+    if (!discordRpcOpts.crosshair) return isEn ? 'In StormHub' : 'В StormHub';
     return isEn ? 'Editing crosshair' : 'Настраивает прицел';
   }
   if (active === 'fconfig') {
+    if (!discordRpcOpts.fconfig) return isEn ? 'In StormHub' : 'В StormHub';
     return isEn ? 'Editing config' : 'Меняет конфиг';
   }
+  if (active === 'zapret') {
+    if (!discordRpcOpts.zapret) return isEn ? 'In StormHub' : 'В StormHub';
+    return isEn ? 'Managing Zapret' : 'Настраивает Zapret';
+  }
+  if (!discordRpcOpts.macros) return isEn ? 'In StormHub' : 'В StormHub';
   return isEn ? 'Configuring macros' : 'Настраивает макросы';
 }
 
@@ -2901,14 +3102,34 @@ function syncDiscordRpc() {
     enabled,
     details: getDiscordRpcDetails(),
     isEn: currentLang === 'en',
+    showMacros: Boolean(discordRpcOpts.macros),
+    showCrosshair: Boolean(discordRpcOpts.crosshair),
+    showZapret: Boolean(discordRpcOpts.zapret),
+    showButton: Boolean(discordRpcOpts.button),
   }).catch(() => {});
 }
+
+applyDiscordRpcOptionsUI();
+
+discordRpcOptBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.rpcOpt;
+    if (!key) return;
+    discordRpcOpts[key] = !discordRpcOpts[key];
+    try {
+      localStorage.setItem('stormhub-discord-rpc-opts', JSON.stringify(discordRpcOpts));
+    } catch {}
+    applyDiscordRpcOptionsUI();
+    syncDiscordRpc();
+  });
+});
 
 if (discordRpcSwitch) {
   discordRpcSwitch.selected = discordRpcEnabled;
   discordRpcSwitch.addEventListener('change', () => {
     discordRpcEnabled = discordRpcSwitch.selected;
     localStorage.setItem('stormhub-discord-rpc', discordRpcEnabled ? '1' : '0');
+    applyDiscordRpcOptionsUI();
     syncDiscordRpc();
   });
 }
@@ -2923,6 +3144,60 @@ setTimeout(() => {
   window.__stormhubRpcReady = true;
   syncDiscordRpc();
 }, 0);
+
+const autostartSwitch = document.getElementById('autostart-switch');
+const startMinimizedSwitch = document.getElementById('start-minimized-switch');
+let autostartEnabled = false;
+let startMinimized = localStorage.getItem('stormhub-start-minimized') === '1';
+
+async function initAutostartUI() {
+  if (!autostartSwitch && !startMinimizedSwitch) return;
+  try {
+    const st = await invoke('get_autostart_state');
+    autostartEnabled = Boolean(st?.enabled);
+    if (autostartEnabled) {
+      startMinimized = Boolean(st?.startMinimized);
+      localStorage.setItem('stormhub-start-minimized', startMinimized ? '1' : '0');
+    }
+  } catch (err) {
+    console.error('get_autostart_state:', err);
+  }
+  if (autostartSwitch) autostartSwitch.selected = autostartEnabled;
+  if (startMinimizedSwitch) startMinimizedSwitch.selected = startMinimized;
+}
+
+initAutostartUI();
+
+autostartSwitch?.addEventListener('change', async () => {
+  const next = Boolean(autostartSwitch.selected);
+  try {
+    const res = await invoke('set_autostart', {
+      enabled: next,
+      startMinimized,
+    });
+    autostartEnabled = Boolean(res?.enabled);
+    autostartSwitch.selected = autostartEnabled;
+  } catch (err) {
+    autostartSwitch.selected = autostartEnabled;
+    showNoticeToast(String(err), false);
+  }
+});
+
+startMinimizedSwitch?.addEventListener('change', async () => {
+  const next = Boolean(startMinimizedSwitch.selected);
+  startMinimized = next;
+  localStorage.setItem('stormhub-start-minimized', next ? '1' : '0');
+  if (autostartEnabled) {
+    try {
+      await invoke('set_autostart', {
+        enabled: true,
+        startMinimized: next,
+      });
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    }
+  }
+});
 
 const gameFilterSwitch = document.getElementById('game-filter-switch');
 const gameFilterDropdown = document.getElementById('game-filter-dropdown');
@@ -6394,6 +6669,44 @@ function openCustomCtxMenu(x, y, target) {
     items.push({ type: 'divider' });
   }
 
+  const zpCard = target instanceof Element ? target.closest('.zp-strategy-card[data-strategy]') : null;
+  if (zpCard && zpCard.dataset.strategy && window.__zapretCtx) {
+    const file = zpCard.dataset.strategy;
+    const zc = window.__zapretCtx;
+    const pinned = zc.isPinned(file);
+    const isSel = zc.getSelectedStrategy() === file;
+    const isSvc = zc.isServiceOnStrategy(file);
+    items.push({ type: 'label', text: zc.formatName(file) });
+    items.push({
+      icon: pinned ? 'keep_off' : 'keep',
+      label: pinned
+        ? (isEn ? 'Unpin' : 'Открепить')
+        : (isEn ? 'Pin strategy' : 'Закрепить'),
+      on: pinned,
+      action: () => zc.togglePin(file),
+    });
+    if (!isSel) {
+      items.push({
+        icon: 'check_circle',
+        label: isEn ? 'Select' : 'Выбрать',
+        action: () => zc.selectStrategy(file),
+      });
+    }
+    items.push({
+      icon: 'play_arrow',
+      label: isEn ? 'Start now' : 'Запустить сейчас',
+      action: () => zc.startStrategy(file),
+    });
+    items.push({
+      icon: isSvc ? 'delete' : 'deployed_code',
+      label: isSvc
+        ? (isEn ? 'Remove from service' : 'Удалить из службы')
+        : (isEn ? 'Install as service' : 'Установить в службу'),
+      action: () => (isSvc ? zc.removeService() : zc.installService(file)),
+    });
+    items.push({ type: 'divider' });
+  }
+
   const fconfigCard = target instanceof Element ? target.closest('#page-fconfig .preset-card') : null;
   if (fconfigCard) {
     const delCfgBtn = fconfigCard.querySelector('[data-del-cfg]');
@@ -6527,6 +6840,13 @@ function openCustomCtxMenu(x, y, target) {
     badge: activeSection === 'fconfig' ? (isEn ? 'OPEN' : 'ТУТ') : '',
     on: activeSection === 'fconfig',
     action: () => goToSection('fconfig'),
+  });
+  items.push({
+    icon: 'lock',
+    label: 'Zapret',
+    badge: activeSection === 'zapret' ? (isEn ? 'OPEN' : 'ТУТ') : '',
+    on: activeSection === 'zapret',
+    action: () => goToSection('zapret'),
   });
   items.push({
     icon: 'tune',
@@ -8282,4 +8602,1403 @@ syncLayerSpinVisibility();
     menu.hidden = true;
     btn?.setAttribute('aria-expanded', 'false');
   });
+})();
+
+
+// ===== ZAPRET MANAGER =====
+(() => {
+  const LS_DIR_KEY = 'stormhub-zapret-dir';
+  const LS_SEL_KEY = 'stormhub-zapret-selected-strategy';
+  const LS_PINNED_KEY = 'stormhub-zapret-pinned';
+  const LS_BENCH_KEY = 'stormhub-zapret-bench-rows';
+  const LS_TARGETS_KEY = 'stormhub-zapret-targets-results';
+
+  const hero = document.getElementById('zp-hero');
+  const statusIcon = document.getElementById('zp-status-icon');
+  const statusTitle = document.getElementById('zp-status-title');
+  const statusSub = document.getElementById('zp-status-sub');
+  const powerStrategyLabel = document.getElementById('zp-power-strategy-label');
+  const modePill = document.getElementById('zp-mode-pill');
+  const serviceSwitch = document.getElementById('zp-service-switch');
+  const chipService = document.getElementById('zp-chip-service');
+  const chipWindivert = document.getElementById('zp-chip-windivert');
+  const btnPrimary = document.getElementById('zp-btn-primary');
+
+  const isZpEn = () => currentLang === 'en';
+  const zpT = (ru, en) => (isZpEn() ? en : ru);
+
+  const btnRefreshStrat = document.getElementById('zp-btn-refresh-strat');
+  const currentTestDesc = document.getElementById('zp-current-test-desc');
+
+  const kpiTargets = document.getElementById('zp-kpi-targets');
+  const kpiLatency = document.getElementById('zp-kpi-latency');
+  const kpiDiag = document.getElementById('zp-kpi-diag');
+  const targetsProgress = document.getElementById('zp-targets-progress');
+
+  const pathDisplay = document.getElementById('zp-path-display');
+  const btnPickDir = document.getElementById('zp-btn-pick-dir');
+  const btnOpenDir = document.getElementById('zp-btn-open-dir');
+  const btnRefresh = document.getElementById('zp-btn-refresh');
+  const invalidBanner = document.getElementById('zp-invalid-banner');
+  const invalidText = document.getElementById('zp-invalid-text');
+
+  const strategiesCount = document.getElementById('zp-strategies-count');
+  const strategySearch = document.getElementById('zp-strategy-search');
+  const strategyGrid = document.getElementById('zp-strategy-grid');
+
+  const gfBadge = document.getElementById('zp-gf-badge');
+  const gfModes = document.querySelectorAll('#zp-gf-modes .zp-seg-btn');
+  const gfTcp = document.getElementById('zp-gf-tcp');
+  const gfUdp = document.getElementById('zp-gf-udp');
+  const gfSave = document.getElementById('zp-gf-save');
+
+  const ipsetDesc = document.getElementById('zp-ipset-desc');
+  const ipsetModes = document.querySelectorAll('#zp-ipset-modes .zp-seg-btn');
+  const btnUpdateIpset = document.getElementById('zp-btn-update-ipset');
+
+  const ytwsBadge = document.getElementById('zp-ytws-badge');
+  const ytwsModes = document.querySelectorAll('#zp-ytws-modes .zp-seg-btn');
+
+  const fakeDiscord = document.getElementById('zp-fake-discord');
+  const fakeGame = document.getElementById('zp-fake-game');
+
+  const switchUpdates = document.getElementById('zp-switch-updates');
+  const updateStatus = document.getElementById('zp-update-status');
+  const btnCheckUpdate = document.getElementById('zp-btn-check-update');
+  const btnUpdateHosts = document.getElementById('zp-btn-update-hosts');
+  const hostsStatus = document.getElementById('zp-hosts-status');
+  const btnFixConflicts = document.getElementById('zp-btn-fix-conflicts');
+  const btnClearDiscord = document.getElementById('zp-btn-clear-discord');
+  const btnRunPs1 = document.getElementById('zp-btn-run-ps1');
+  const benchCard = document.getElementById('zp-bench-card');
+  const benchStatus = document.getElementById('zp-bench-status');
+  const benchBar = document.getElementById('zp-bench-bar');
+  const benchList = document.getElementById('zp-bench-list');
+  const benchProgress = document.getElementById('zp-bench-progress');
+  const btnStopBench = document.getElementById('zp-btn-stop-bench');
+  const testSubtabs = document.querySelectorAll('#zp-test-subtabs .zp-seg-btn');
+  const testPanes = document.querySelectorAll('#zp-tab-checks .zp-test-pane');
+  const termBackdrop = document.getElementById('zp-term-backdrop');
+  const termTitle = document.getElementById('zp-term-title');
+  const termBody = document.getElementById('zp-term-body');
+  const termClose = document.getElementById('zp-term-close');
+  const termDone = document.getElementById('zp-term-done');
+  const termPick = document.getElementById('zp-term-pick');
+  const termSummary = document.getElementById('zp-term-summary');
+  const termCopy = document.getElementById('zp-term-copy');
+  let lastTermPlainText = '';
+  let lastTermFile = '';
+  let benchRows = [];
+  let benchRunning = false;
+  let benchListenerReady = false;
+
+  function openBenchTerminal(row) {
+    if (!termBackdrop || !termBody || !row) return;
+    lastTermFile = row.file || '';
+    if (termTitle) termTitle.textContent = row.file || zpT('Результат теста', 'Test result');
+    const details = Array.isArray(row.details) ? row.details : [];
+    const linesHtml = [];
+    const linesPlain = [];
+
+    if (details.length === 0) {
+      const noLog = zpT('Детальный лог недоступен для этой записи.', 'Detailed log is unavailable for this entry.');
+      linesHtml.push(`<span class="zp-t-dim">${escHtml(noLog)}</span>`);
+      linesPlain.push(noLog);
+    } else {
+      details.forEach((d) => {
+        const tag = d.ok ? ' OK ' : 'FAIL';
+        const keyPad = String(d.key || '').padEnd(22, ' ');
+        const codePad = (d.code > 0 ? `HTTP ${d.code}` : 'TIMEOUT').padEnd(8, ' ');
+        const msPad = (d.ms != null ? `${d.ms} ms` : '—').padEnd(8, ' ');
+        linesHtml.push(
+          `<span class="${d.ok ? 'zp-t-ok' : 'zp-t-fail'}">[${tag}]</span>  ${escHtml(keyPad)} ${escHtml(codePad)} ${escHtml(msPad)} <span class="zp-t-url">${escHtml(d.url)}</span>`
+        );
+        linesPlain.push(`[${tag}]  ${keyPad} ${codePad} ${msPad} ${d.url}`);
+      });
+    }
+
+    const summary = zpT(
+      `Доступно: ${row.ok}/${row.total}${row.avgMs != null ? ` · средний пинг ${row.avgMs} ms` : ''}`,
+      `Reachable: ${row.ok}/${row.total}${row.avgMs != null ? ` · avg ${row.avgMs} ms` : ''}`
+    );
+    if (termSummary) termSummary.textContent = summary;
+
+    termBody.innerHTML = linesHtml.join('\n');
+    lastTermPlainText = `${row.file}\n${linesPlain.join('\n')}\n\n${summary}`;
+    termBackdrop.hidden = false;
+  }
+
+  function closeBenchTerminal() {
+    if (termBackdrop) termBackdrop.hidden = true;
+  }
+
+  termClose?.addEventListener('click', closeBenchTerminal);
+  termDone?.addEventListener('click', closeBenchTerminal);
+  termPick?.addEventListener('click', () => {
+    if (!lastTermFile) return;
+    selectedStrategy = lastTermFile;
+    localStorage.setItem(LS_SEL_KEY, lastTermFile);
+    syncStrategyLabels();
+    if (powerStrategyLabel) powerStrategyLabel.textContent = formatStrategyTitle(lastTermFile);
+    if (lastStatus) renderStrategies(lastStatus, true);
+    showNoticeToast(zpT(`Выбрана стратегия: ${formatStrategyTitle(lastTermFile)}`, `Selected: ${formatStrategyTitle(lastTermFile)}`), true);
+    closeBenchTerminal();
+  });
+  termBackdrop?.addEventListener('click', (e) => {
+    if (e.target === termBackdrop) closeBenchTerminal();
+  });
+  termCopy?.addEventListener('click', async () => {
+    if (!lastTermPlainText) return;
+    try {
+      await navigator.clipboard.writeText(lastTermPlainText);
+      showNoticeToast(zpT('Лог скопирован', 'Log copied'), true);
+    } catch {
+      showNoticeToast(zpT('Не удалось скопировать лог', 'Failed to copy log'), false);
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && termBackdrop && !termBackdrop.hidden) {
+      closeBenchTerminal();
+    }
+  });
+
+  function setTestSubtab(name) {
+    testSubtabs.forEach((b) => b.classList.toggle('is-active', b.dataset.testPane === name));
+    testPanes.forEach((p) => {
+      p.hidden = p.dataset.testPane !== name;
+    });
+  }
+
+  testSubtabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.testPane) setTestSubtab(btn.dataset.testPane);
+    });
+  });
+
+  const btnRunDiag = document.getElementById('zp-btn-run-diag');
+  const diagSummary = document.getElementById('zp-diag-summary');
+  const diagGrid = document.getElementById('zp-diag-grid');
+
+  const btnRunTargets = document.getElementById('zp-btn-run-targets');
+  const targetsSummary = document.getElementById('zp-targets-summary');
+  const targetsList = document.getElementById('zp-targets-list');
+
+  const listChips = document.querySelectorAll('#zp-list-chips .zp-list-chip');
+  const listEditor = document.getElementById('zp-list-editor');
+  const listMeta = document.getElementById('zp-list-meta');
+  const btnOpenListsDir = document.getElementById('zp-btn-open-lists-dir');
+  const btnReloadList = document.getElementById('zp-btn-reload-list');
+  const btnSaveList = document.getElementById('zp-btn-save-list');
+
+  if (!hero) return;
+
+  let zapretDir = localStorage.getItem(LS_DIR_KEY) || '';
+  let selectedStrategy = localStorage.getItem(LS_SEL_KEY) || '';
+  let pinnedStrategies = [];
+  try {
+    const parsedPins = JSON.parse(localStorage.getItem(LS_PINNED_KEY) || '[]');
+    if (Array.isArray(parsedPins)) pinnedStrategies = parsedPins.filter((x) => typeof x === 'string');
+  } catch {}
+  let serviceMode = false;
+  let lastStatus = null;
+  let currentListName = 'list-general-user.txt';
+  let initialized = false;
+  let busy = false;
+  let pollingInFlight = false;
+  let pollTimer = null;
+  let lastStrategiesKey = '';
+  let lastFakesKey = '';
+  let syncingSwitch = false;
+
+  function escHtml(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatStrategyTitle(fileName) {
+    const base = String(fileName || '').replace(/\.bat$/i, '');
+    const m = base.match(/^general\s*\((.+)\)$/i);
+    if (m) return m[1];
+    if (base.toLowerCase() === 'general') return zpT('General (стандарт)', 'General (default)');
+    return base;
+  }
+
+  function setBusy(flag) {
+    busy = flag;
+    if (btnPrimary) {
+      btnPrimary.disabled = flag || !lastStatus?.valid;
+      btnPrimary.classList.toggle('is-busy', flag);
+    }
+    if (serviceSwitch) serviceSwitch.disabled = flag || !lastStatus?.valid;
+    if (btnRefresh) btnRefresh.classList.toggle('is-spinning', flag);
+    if (btnRefreshStrat) btnRefreshStrat.classList.toggle('is-spinning', flag);
+  }
+
+  function syncStrategyLabels() {
+    if (currentTestDesc) {
+      currentTestDesc.textContent = selectedStrategy
+        ? zpT(
+            `Проверка «${formatStrategyTitle(selectedStrategy)}» по Discord, YouTube, Google, Cloudflare и DNS`,
+            `Check "${formatStrategyTitle(selectedStrategy)}" against Discord, YouTube, Google, Cloudflare & DNS`
+          )
+        : zpT(
+            'Быстрая проверка Discord, YouTube, Google, Cloudflare и DNS',
+            'Quick check of Discord, YouTube, Google, Cloudflare & DNS'
+          );
+    }
+  }
+
+  function renderStatus(st) {
+    lastStatus = st;
+    if (pathDisplay) {
+      pathDisplay.textContent = st.path || zpT('Папка не выбрана', 'No folder selected');
+      pathDisplay.title = st.path || '';
+    }
+    if (invalidBanner) {
+      invalidBanner.hidden = st.valid;
+      if (!st.valid && invalidText) {
+        invalidText.textContent =
+          st.error ||
+          zpT(
+            'Укажите папку с zapret-discord-youtube во вкладке «Настройки».',
+            'Select your zapret-discord-youtube folder in Settings.'
+          );
+      }
+    }
+
+    // Ensure selected strategy exists first so labels are accurate
+    if (st.valid && st.strategies.length > 0) {
+      if (!selectedStrategy || !st.strategies.includes(selectedStrategy)) {
+        const svcFile = st.serviceStrategy ? `${st.serviceStrategy}.bat` : '';
+        if (svcFile && st.strategies.includes(svcFile)) {
+          selectedStrategy = svcFile;
+        } else if (st.strategies.includes('general.bat')) {
+          selectedStrategy = 'general.bat';
+        } else {
+          selectedStrategy = st.strategies[0];
+        }
+        localStorage.setItem(LS_SEL_KEY, selectedStrategy);
+      }
+    }
+
+    const svcState = st.zapretServiceState || 'NOT_INSTALLED';
+    const isSvcRunning = svcState === 'RUNNING';
+    const isSvcInstalled =
+      svcState === 'RUNNING' ||
+      svcState === 'STOPPED' ||
+      svcState === 'START_PENDING' ||
+      svcState === 'STOP_PENDING';
+    const isRunning = Boolean(st.processRunning);
+
+    // Single source of truth: switch is ON iff the currently selected strategy IS the installed service.
+    const selBase = (selectedStrategy || '').replace(/\.bat$/i, '').toLowerCase();
+    const svcBase = (st.serviceStrategy || '').toLowerCase();
+    const selMatchesSvc = isSvcInstalled && selBase !== '' && selBase === svcBase;
+    if (!busy) {
+      serviceMode = selMatchesSvc;
+    }
+    if (serviceSwitch && !busy) {
+      syncingSwitch = true;
+      serviceSwitch.selected = serviceMode;
+      serviceSwitch.disabled = !st.valid;
+      syncingSwitch = false;
+    }
+
+    hero.classList.toggle('is-service', isSvcRunning);
+    hero.classList.toggle('is-running', !isSvcRunning && isRunning);
+
+    const activeName = st.serviceStrategy || st.lastStrategy || '';
+    const displayStrat =
+      isSvcRunning && st.serviceStrategy
+        ? formatStrategyTitle(st.serviceStrategy)
+        : isRunning && st.lastStrategy
+          ? formatStrategyTitle(st.lastStrategy)
+          : selectedStrategy
+            ? formatStrategyTitle(selectedStrategy)
+            : zpT('Не выбрана', 'None');
+
+    if (powerStrategyLabel) powerStrategyLabel.textContent = displayStrat;
+
+    if (isSvcRunning) {
+      if (statusIcon) statusIcon.textContent = 'power_settings_new';
+      if (statusTitle) statusTitle.textContent = zpT('Включён', 'On');
+      if (modePill) {
+        modePill.hidden = false;
+        modePill.textContent = zpT('СЛУЖБА', 'SERVICE');
+      }
+      if (statusSub) {
+        statusSub.textContent = activeName
+          ? zpT(`Служба zapret запущена (${activeName})`, `zapret service running (${activeName})`)
+          : zpT('Служба zapret работает в фоне', 'zapret service running in background');
+      }
+    } else if (isRunning) {
+      if (statusIcon) statusIcon.textContent = 'power_settings_new';
+      if (statusTitle) statusTitle.textContent = zpT('Включён', 'On');
+      if (modePill) {
+        modePill.hidden = false;
+        modePill.textContent = zpT('ПРОЦЕСС', 'PROCESS');
+      }
+      if (statusSub) {
+        statusSub.textContent = activeName
+          ? zpT(`Запущена стратегия ${activeName}`, `Running strategy ${activeName}`)
+          : zpT(`Процесс ${st.winwsExe} активен`, `${st.winwsExe} is running`);
+      }
+    } else {
+      if (statusIcon) statusIcon.textContent = 'power_settings_new';
+      if (statusTitle) statusTitle.textContent = zpT('Выключен', 'Off');
+      if (modePill) {
+        modePill.hidden = true;
+      }
+      if (statusSub) {
+        statusSub.textContent = st.valid
+          ? selMatchesSvc
+            ? zpT('Нажмите кнопку питания, чтобы запустить службу', 'Press power to start the service')
+            : zpT('Нажмите кнопку питания, чтобы запустить Zapret', 'Press power to start Zapret')
+          : zpT('Укажите папку zapret во вкладке «Настройки»', 'Select zapret folder in Settings');
+      }
+    }
+
+    if (chipService) {
+      chipService.className = 'zp-chip';
+      if (isSvcRunning) {
+        chipService.textContent = st.serviceStrategy
+          ? zpT(`Служба: ${formatStrategyTitle(st.serviceStrategy)}`, `Service: ${formatStrategyTitle(st.serviceStrategy)}`)
+          : zpT('Служба: запущена', 'Service: running');
+        chipService.classList.add('is-ok');
+      } else if (svcState === 'STOP_PENDING') {
+        chipService.textContent = zpT('Служба: останавливается', 'Service: stopping');
+        chipService.classList.add('is-warn');
+      } else if (svcState === 'START_PENDING') {
+        chipService.textContent = zpT('Служба: запускается', 'Service: starting');
+        chipService.classList.add('is-warn');
+      } else if (isSvcInstalled) {
+        chipService.textContent = st.serviceStrategy
+          ? zpT(`Служба: ${formatStrategyTitle(st.serviceStrategy)} (выкл)`, `Service: ${formatStrategyTitle(st.serviceStrategy)} (off)`)
+          : zpT('Служба: остановлена', 'Service: stopped');
+        chipService.classList.add('is-warn');
+      } else if (svcState === 'UNKNOWN') {
+        chipService.textContent = zpT('Служба: ?', 'Service: ?');
+        chipService.classList.add('is-warn');
+      } else {
+        chipService.textContent = zpT('Служба: нет', 'Service: none');
+      }
+    }
+
+    if (chipWindivert) {
+      chipWindivert.className = 'zp-chip';
+      if (!st.windivertSysExists && st.valid) {
+        chipWindivert.textContent = zpT('WinDivert: нет .sys', 'WinDivert: missing .sys');
+        chipWindivert.classList.add('is-err');
+      } else if (st.windivertServiceState === 'RUNNING') {
+        chipWindivert.textContent = zpT('WinDivert: активен', 'WinDivert: active');
+        chipWindivert.classList.add('is-ok');
+      } else {
+        chipWindivert.textContent = zpT('WinDivert: готов', 'WinDivert: ready');
+      }
+    }
+
+    if (btnPrimary) btnPrimary.disabled = busy || !st.valid;
+
+    syncStrategyLabels(st);
+    renderStrategies(st);
+    renderSettings(st);
+  }
+
+  function isStrategyPinned(file) {
+    return pinnedStrategies.includes(file);
+  }
+
+  function toggleStrategyPin(file) {
+    if (!file) return;
+    const idx = pinnedStrategies.indexOf(file);
+    if (idx >= 0) {
+      pinnedStrategies.splice(idx, 1);
+      showNoticeToast(zpT(`Откреплена: ${formatStrategyTitle(file)}`, `Unpinned: ${formatStrategyTitle(file)}`), true);
+    } else {
+      pinnedStrategies.push(file);
+      showNoticeToast(zpT(`Закреплена: ${formatStrategyTitle(file)}`, `Pinned: ${formatStrategyTitle(file)}`), true);
+    }
+    try {
+      localStorage.setItem(LS_PINNED_KEY, JSON.stringify(pinnedStrategies));
+    } catch {}
+    if (lastStatus) renderStrategies(lastStatus, true);
+  }
+
+  function selectStrategyItem(file) {
+    if (!file) return;
+    selectedStrategy = file;
+    localStorage.setItem(LS_SEL_KEY, file);
+    syncStrategyLabels();
+    if (lastStatus) renderStatus(lastStatus);
+    showNoticeToast(zpT(`Выбрана: ${formatStrategyTitle(file)}`, `Selected: ${formatStrategyTitle(file)}`), true);
+  }
+
+  function renderStrategies(st, force = false) {
+    if (!strategyGrid) return;
+    const q = (strategySearch?.value || '').trim().toLowerCase();
+    const rawList = (st.strategies || []).filter((file) => {
+      if (!q) return true;
+      return file.toLowerCase().includes(q) || formatStrategyTitle(file).toLowerCase().includes(q);
+    });
+    // Sort pinned strategies to the top, preserving natural order inside each group.
+    const pinnedSet = new Set(pinnedStrategies);
+    const list = [
+      ...rawList.filter((f) => pinnedSet.has(f)),
+      ...rawList.filter((f) => !pinnedSet.has(f)),
+    ];
+    if (strategiesCount) strategiesCount.textContent = String(list.length);
+
+    const svcName = (st.serviceStrategy || '').toLowerCase();
+    const lastName = (st.lastStrategy || '').toLowerCase();
+    const isSvcRunning = st.zapretServiceState === 'RUNNING';
+    const isProcRunning = Boolean(st.processRunning);
+    const svcState = st.zapretServiceState || 'NOT_INSTALLED';
+    const renderKey = `${currentLang}|${st.valid}|${q}|${svcState}|${isProcRunning}|${svcName}|${lastName}|${selectedStrategy}|${pinnedStrategies.join(',')}|${list.join(',')}`;
+    if (!force && renderKey === lastStrategiesKey) return;
+    lastStrategiesKey = renderKey;
+
+    if (!st.valid) {
+      strategyGrid.innerHTML = `<div class="zp-empty">${escHtml(zpT('Папка zapret не выбрана или повреждена', 'Zapret folder is missing or invalid'))}</div>`;
+      return;
+    }
+    if (list.length === 0) {
+      strategyGrid.innerHTML = `<div class="zp-empty">${escHtml(zpT('Стратегии не найдены', 'No strategies found'))}</div>`;
+      return;
+    }
+
+    const isSvcInstalled =
+      svcState === 'RUNNING' ||
+      svcState === 'STOPPED' ||
+      svcState === 'START_PENDING' ||
+      svcState === 'STOP_PENDING';
+
+    strategyGrid.innerHTML = list
+      .map((file) => {
+        const base = file.replace(/\.bat$/i, '').toLowerCase();
+        const isSvcBadge = isSvcInstalled && svcName === base;
+        const isRunBadge = !isSvcRunning && isProcRunning && lastName === base;
+        const isSel = selectedStrategy === file;
+        const isPinned = pinnedSet.has(file);
+        const badges = [];
+        if (isSvcBadge) badges.push(`<span class="zp-strategy-badge is-svc">${zpT('служба', 'service')}</span>`);
+        if (isRunBadge) badges.push(`<span class="zp-strategy-badge is-running">${zpT('работает', 'active')}</span>`);
+        if (isSel) badges.push(`<span class="zp-strategy-badge is-selected">${zpT('выбрана', 'selected')}</span>`);
+        const pinIcon = isPinned
+          ? `<span class="material-symbols-rounded zp-pin-icon" title="${zpT('Закреплена', 'Pinned')}">keep</span>`
+          : '';
+        return `
+          <div class="zp-strategy-card${isSel ? ' is-selected' : ''}${isRunBadge || isSvcBadge ? ' is-active' : ''}${isPinned ? ' is-pinned' : ''}" data-strategy="${escHtml(file)}">
+            <div class="zp-strategy-top">
+              <div style="min-width:0;flex:1">
+                <div class="zp-strategy-name-row">
+                  ${pinIcon}
+                  <div class="zp-strategy-name">${escHtml(formatStrategyTitle(file))}</div>
+                </div>
+                <div class="zp-strategy-file" title="${escHtml(file)}">${escHtml(file)}</div>
+              </div>
+              <div class="zp-strategy-badges">${badges.join('')}</div>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    strategyGrid.querySelectorAll('.zp-strategy-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const file = card.dataset.strategy;
+        if (file) selectStrategyItem(file);
+      });
+    });
+  }
+
+  function renderSettings(st) {
+    // Game Filter
+    if (st.gameFilter) {
+      if (gfBadge) gfBadge.textContent = st.gameFilter.mode;
+      gfModes.forEach((b) => b.classList.toggle('is-active', b.dataset.gfMode === st.gameFilter.mode));
+      if (gfTcp && document.activeElement !== gfTcp) gfTcp.value = st.gameFilter.tcpRange || '1024-65535';
+      if (gfUdp && document.activeElement !== gfUdp) gfUdp.value = st.gameFilter.udpRange || '1024-65535';
+    }
+
+    // IPSet
+    if (st.ipset) {
+      ipsetModes.forEach((b) => b.classList.toggle('is-active', b.dataset.ipsetMode === st.ipset.mode));
+      if (ipsetDesc) {
+        if (st.ipset.mode === 'loaded') {
+          ipsetDesc.textContent = zpT(`Загружен список: ${st.ipset.lineCount} записей`, `Loaded list: ${st.ipset.lineCount} entries`);
+        } else if (st.ipset.mode === 'any') {
+          ipsetDesc.textContent = zpT('Режим any: обход применяется ко всем IP (ipset-all.txt пуст)', 'Any mode: applies to all IPs (ipset-all.txt is empty)');
+        } else {
+          ipsetDesc.textContent = zpT(
+            `Режим none: заглушка 203.0.113.113/32${st.ipset.hasBackup ? ' (есть backup)' : ''}`,
+            `None mode: dummy 203.0.113.113/32${st.ipset.hasBackup ? ' (backup saved)' : ''}`
+          );
+        }
+      }
+    }
+
+    // YouTube WS
+    if (ytwsBadge) ytwsBadge.textContent = st.youtubeWsMode || 'disabled';
+    ytwsModes.forEach((b) => b.classList.toggle('is-active', b.dataset.ytwsMode === st.youtubeWsMode));
+
+    // Active Fakes (rebuild options only when list or selection changes)
+    if (st.fakes && Array.isArray(st.fakes.available)) {
+      const fakesKey = `${st.fakes.discordCurrent}|${st.fakes.gameCurrent}|${st.fakes.available.join(',')}`;
+      if (fakesKey !== lastFakesKey) {
+        lastFakesKey = fakesKey;
+        const fillSelect = (sel, current) => {
+          if (!sel) return;
+          const opts = st.fakes.available
+            .map((name) => `<option value="${escHtml(name)}"${name === current ? ' selected' : ''}>${escHtml(name)}</option>`)
+            .join('');
+          sel.innerHTML = opts || `<option value="">${zpT('Нет .bin файлов', 'No .bin files')}</option>`;
+        };
+        fillSelect(fakeDiscord, st.fakes.discordCurrent);
+        fillSelect(fakeGame, st.fakes.gameCurrent);
+      }
+    }
+
+    // Check updates switch
+    if (switchUpdates) {
+      switchUpdates.selected = Boolean(st.checkUpdatesEnabled);
+    }
+  }
+
+  async function refreshStatus() {
+    if (pollingInFlight) return;
+    pollingInFlight = true;
+    try {
+      const st = await invoke('zapret_get_status', { dir: zapretDir });
+      renderStatus(st);
+    } catch (err) {
+      console.error('zapret_get_status:', err);
+    } finally {
+      pollingInFlight = false;
+    }
+  }
+
+  async function runStrategy(file, stopServiceFirst = true) {
+    if (!zapretDir || busy) return;
+    selectedStrategy = file;
+    localStorage.setItem(LS_SEL_KEY, file);
+    setBusy(true);
+    try {
+      const name = await invoke('zapret_start_strategy', {
+        dir: zapretDir,
+        strategyFile: file,
+        removeServiceFirst: stopServiceFirst,
+      });
+      showNoticeToast(zpT(`Zapret запущен: ${name}`, `Zapret started: ${name}`), true);
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    } finally {
+      setBusy(false);
+      await refreshStatus();
+    }
+  }
+
+  async function startInstalledService() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await invoke('zapret_start_service');
+      showNoticeToast(zpT('Служба zapret запущена', 'zapret service started'), true);
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    } finally {
+      setBusy(false);
+      await refreshStatus();
+    }
+  }
+
+  async function stopZapret() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await invoke('zapret_stop');
+      showNoticeToast(zpT('Zapret остановлен', 'Zapret stopped'), true);
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    } finally {
+      setBusy(false);
+      await refreshStatus();
+    }
+  }
+
+  async function installService(file) {
+    if (!zapretDir || busy) return;
+    selectedStrategy = file;
+    localStorage.setItem(LS_SEL_KEY, file);
+    setBusy(true);
+    try {
+      const name = await invoke('zapret_install_service', { dir: zapretDir, strategyFile: file });
+      showNoticeToast(zpT(`Служба установлена: ${name}`, `Service installed: ${name}`), true);
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    } finally {
+      setBusy(false);
+      await refreshStatus();
+    }
+  }
+
+  async function removeService() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await invoke('zapret_remove_service');
+      showNoticeToast(zpT('Служба zapret и WinDivert удалены', 'zapret service and WinDivert removed'), true);
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    } finally {
+      setBusy(false);
+      await refreshStatus();
+    }
+  }
+
+  window.__zapretCtx = {
+    formatName: formatStrategyTitle,
+    isPinned: isStrategyPinned,
+    togglePin: toggleStrategyPin,
+    selectStrategy: selectStrategyItem,
+    startStrategy: (file) => runStrategy(file, true),
+    installService,
+    removeService,
+    getSelectedStrategy: () => selectedStrategy,
+    isServiceOnStrategy: (file) => {
+      if (!lastStatus) return false;
+      const s = lastStatus.zapretServiceState || 'NOT_INSTALLED';
+      const installed =
+        s === 'RUNNING' || s === 'STOPPED' || s === 'START_PENDING' || s === 'STOP_PENDING';
+      if (!installed) return false;
+      return (
+        (lastStatus.serviceStrategy || '').toLowerCase() ===
+        String(file || '').replace(/\.bat$/i, '').toLowerCase()
+      );
+    },
+  };
+
+  btnPrimary?.addEventListener('click', () => {
+    if (!lastStatus || busy) return;
+    const isActive =
+      Boolean(lastStatus.processRunning) || lastStatus.zapretServiceState === 'RUNNING';
+    if (isActive) {
+      stopZapret();
+      return;
+    }
+    if (!selectedStrategy) {
+      showNoticeToast(zpT('Выберите стратегию во вкладке «Стратегии»', 'Select a strategy in the Strategies tab'), false);
+      return;
+    }
+    if (serviceMode && window.__zapretCtx.isServiceOnStrategy(selectedStrategy)) {
+      startInstalledService();
+    } else {
+      runStrategy(selectedStrategy, true);
+    }
+  });
+
+  serviceSwitch?.addEventListener('change', () => {
+    if (syncingSwitch || busy || !lastStatus?.valid) return;
+    const nextMode = Boolean(serviceSwitch.selected);
+    if (!selectedStrategy && nextMode) {
+      syncingSwitch = true;
+      serviceSwitch.selected = false;
+      syncingSwitch = false;
+      showNoticeToast(zpT('Сначала выберите стратегию во вкладке «Стратегии»', 'Select a strategy in the Strategies tab first'), false);
+      return;
+    }
+    if (nextMode) {
+      installService(selectedStrategy);
+    } else {
+      removeService();
+    }
+  });
+
+  btnRefreshStrat?.addEventListener('click', async () => {
+    btnRefreshStrat.classList.add('is-spinning');
+    await refreshStatus();
+    setTimeout(() => btnRefreshStrat.classList.remove('is-spinning'), 350);
+  });
+
+  btnPickDir?.addEventListener('click', async () => {
+    const picked = await openCustomPathPicker({
+      mode: 'folder',
+      title: zpT('Выберите папку zapret-discord-youtube', 'Select zapret-discord-youtube folder'),
+      startDir: zapretDir || '',
+    });
+    if (picked) {
+      zapretDir = picked;
+      localStorage.setItem(LS_DIR_KEY, picked);
+      await refreshStatus();
+      if (activeZapretTab === 'settings') loadCurrentList();
+    }
+  });
+
+  btnOpenDir?.addEventListener('click', () => {
+    if (!zapretDir) return;
+    invoke('zapret_open_folder', { dir: zapretDir, subfolder: 'root' }).catch((e) =>
+      showNoticeToast(String(e), false)
+    );
+  });
+
+  btnRefresh?.addEventListener('click', async () => {
+    btnRefresh.classList.add('is-spinning');
+    await refreshStatus();
+    setTimeout(() => btnRefresh.classList.remove('is-spinning'), 350);
+  });
+
+  strategySearch?.addEventListener('input', () => {
+    if (lastStatus) renderStrategies(lastStatus);
+  });
+
+  // Settings handlers
+  gfModes.forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!lastStatus?.valid) return;
+      const mode = btn.dataset.gfMode || 'disabled';
+      try {
+        await invoke('zapret_set_game_filter', {
+          dir: zapretDir,
+          mode,
+          tcpRange: gfTcp?.value || '1024-65535',
+          udpRange: gfUdp?.value || '1024-65535',
+        });
+        showNoticeToast(zpT(`Game Filter: ${mode} (перезапустите стратегию)`, `Game Filter: ${mode} (restart strategy)`), true);
+        await refreshStatus();
+      } catch (err) {
+        showNoticeToast(String(err), false);
+      }
+    });
+  });
+
+  gfSave?.addEventListener('click', async () => {
+    if (!lastStatus?.valid) return;
+    const mode = lastStatus.gameFilter?.mode || 'disabled';
+    try {
+      await invoke('zapret_set_game_filter', {
+        dir: zapretDir,
+        mode,
+        tcpRange: gfTcp?.value || '1024-65535',
+        udpRange: gfUdp?.value || '1024-65535',
+      });
+      showNoticeToast(zpT('Порты Game Filter сохранены', 'Game Filter ports saved'), true);
+      await refreshStatus();
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    }
+  });
+
+  ipsetModes.forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!lastStatus?.valid) return;
+      const mode = btn.dataset.ipsetMode || 'none';
+      try {
+        await invoke('zapret_set_ipset_mode', { dir: zapretDir, mode });
+        showNoticeToast(zpT(`IPSet режим: ${mode}`, `IPSet mode: ${mode}`), true);
+        await refreshStatus();
+      } catch (err) {
+        showNoticeToast(String(err), false);
+      }
+    });
+  });
+
+  btnUpdateIpset?.addEventListener('click', async () => {
+    if (!lastStatus?.valid) return;
+    btnUpdateIpset.disabled = true;
+    try {
+      const res = await invoke('zapret_update_ipset', { dir: zapretDir });
+      showNoticeToast(zpT(`IPSet обновлён (${res.lineCount} записей)`, `IPSet updated (${res.lineCount} entries)`), true);
+      await refreshStatus();
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    } finally {
+      btnUpdateIpset.disabled = false;
+    }
+  });
+
+  ytwsModes.forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!lastStatus?.valid) return;
+      const mode = btn.dataset.ytwsMode || 'disabled';
+      try {
+        await invoke('zapret_set_youtube_ws', { dir: zapretDir, mode });
+        showNoticeToast(zpT(`YouTube WS: ${mode} (перезапустите стратегию)`, `YouTube WS: ${mode} (restart strategy)`), true);
+        await refreshStatus();
+      } catch (err) {
+        showNoticeToast(String(err), false);
+      }
+    });
+  });
+
+  fakeDiscord?.addEventListener('change', async () => {
+    if (!lastStatus?.valid || !fakeDiscord.value) return;
+    try {
+      await invoke('zapret_replace_active_fake', {
+        dir: zapretDir,
+        target: 'discord',
+        sourceName: fakeDiscord.value,
+      });
+      showNoticeToast(`Discord UDP fake → ${fakeDiscord.value}`, true);
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    }
+  });
+
+  fakeGame?.addEventListener('change', async () => {
+    if (!lastStatus?.valid || !fakeGame.value) return;
+    try {
+      await invoke('zapret_replace_active_fake', {
+        dir: zapretDir,
+        target: 'game',
+        sourceName: fakeGame.value,
+      });
+      showNoticeToast(`GameFilter UDP fake → ${fakeGame.value}`, true);
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    }
+  });
+
+  switchUpdates?.addEventListener('change', async () => {
+    if (!lastStatus?.valid) return;
+    try {
+      const enabled = Boolean(switchUpdates.selected);
+      await invoke('zapret_set_check_updates', { dir: zapretDir, enabled });
+      showNoticeToast(enabled ? zpT('Автопроверка включена', 'Auto-check enabled') : zpT('Автопроверка выключена', 'Auto-check disabled'), true);
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    }
+  });
+
+  btnCheckUpdate?.addEventListener('click', async () => {
+    if (!lastStatus?.valid) return;
+    btnCheckUpdate.disabled = true;
+    if (updateStatus) updateStatus.textContent = zpT('Проверка обновлений на GitHub...', 'Checking for updates on GitHub...');
+    try {
+      const res = await invoke('zapret_update_check', { dir: zapretDir });
+      if (res.updateAvailable) {
+        if (updateStatus) {
+          updateStatus.textContent = zpT(
+            `Доступна новая версия: v${res.latestVersion} (у вас v${res.currentVersion})`,
+            `New version available: v${res.latestVersion} (installed v${res.currentVersion})`
+          );
+        }
+        showNoticeToast(zpT(`Доступна v${res.latestVersion}`, `v${res.latestVersion} available`), true);
+        invoke('open_external_url', { url: res.releaseUrl }).catch(() => {});
+      } else {
+        if (updateStatus) {
+          updateStatus.textContent = zpT(
+            `Установлена последняя версия: v${res.currentVersion}`,
+            `Up to date: v${res.currentVersion}`
+          );
+        }
+        showNoticeToast(zpT('У вас последняя версия', 'You are up to date'), true);
+      }
+    } catch (err) {
+      if (updateStatus) updateStatus.textContent = String(err);
+      showNoticeToast(String(err), false);
+    } finally {
+      btnCheckUpdate.disabled = false;
+    }
+  });
+
+  btnUpdateHosts?.addEventListener('click', async () => {
+    btnUpdateHosts.disabled = true;
+    if (hostsStatus) hostsStatus.textContent = zpT('Проверяю hosts на GitHub...', 'Checking hosts on GitHub...');
+    try {
+      const res = await invoke('zapret_update_hosts');
+      if (hostsStatus) hostsStatus.textContent = res.message;
+      showNoticeToast(
+        res.upToDate
+          ? zpT('Файл hosts актуален', 'Hosts file is up to date')
+          : zpT('Новый hosts открыт в Блокноте', 'New hosts opened in Notepad'),
+        true
+      );
+    } catch (err) {
+      if (hostsStatus) hostsStatus.textContent = String(err);
+      showNoticeToast(String(err), false);
+    } finally {
+      btnUpdateHosts.disabled = false;
+    }
+  });
+
+  btnFixConflicts?.addEventListener('click', async () => {
+    btnFixConflicts.disabled = true;
+    try {
+      const msg = await invoke('zapret_fix_conflicts');
+      showNoticeToast(msg, true);
+      await refreshStatus();
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    } finally {
+      btnFixConflicts.disabled = false;
+    }
+  });
+
+  btnClearDiscord?.addEventListener('click', async () => {
+    btnClearDiscord.disabled = true;
+    try {
+      const msg = await invoke('zapret_clear_discord_cache');
+      showNoticeToast(msg, true);
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    } finally {
+      btnClearDiscord.disabled = false;
+    }
+  });
+
+  function renderBenchRows() {
+    if (!benchList) return;
+    const sorted = [...benchRows].sort((a, b) => {
+      if (b.ok !== a.ok) return b.ok - a.ok;
+      return (a.avgMs ?? 99999) - (b.avgMs ?? 99999);
+    });
+    if (sorted.length === 0) {
+      benchList.innerHTML = `<div class="zp-empty">${zpT('Ожидаю первый результат...', 'Waiting for first result...')}</div>`;
+      return;
+    }
+    benchList.innerHTML = sorted
+      .map((r, i) => {
+        const pct = r.total > 0 ? Math.round((r.ok / r.total) * 100) : 0;
+        const barCls = r.ok === 0 ? ' is-fail' : r.ok < r.total ? ' is-slow' : '';
+        const msText = r.avgMs != null ? `${r.avgMs} ms` : '—';
+        return `
+          <div class="zp-bench-row${i === 0 && r.ok > 0 ? ' is-top' : ''}" data-bench-file="${escHtml(r.file)}" title="${zpT('Нажмите, чтобы открыть подробный лог', 'Click to view detailed log')}">
+            <div class="zp-bench-rank">${i + 1}</div>
+            <div class="zp-bench-main">
+              <div class="zp-bench-name">${escHtml(formatStrategyTitle(r.file))}</div>
+              <div class="zp-latency-bar">
+                <div class="zp-latency-fill${barCls}" style="width:${pct}%"></div>
+              </div>
+              <div class="zp-bench-tags">
+                <span class="zp-chip${r.discordOk ? ' is-ok' : ' is-err'}">Discord</span>
+                <span class="zp-chip${r.youtubeOk ? ' is-ok' : ' is-err'}">YouTube</span>
+              </div>
+            </div>
+            <div class="zp-bench-score">
+              <span class="zp-badge-mono${r.ok === r.total ? ' is-ok' : r.ok === 0 ? ' is-fail' : ''}">${r.ok}/${r.total}</span>
+              <span class="zp-badge-mono">${escHtml(msText)}</span>
+              <button type="button" class="zp-bench-pick" data-bench-pick="${escHtml(r.file)}">${zpT('Выбрать', 'Select')}</button>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    benchList.querySelectorAll('button[data-bench-pick]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const file = btn.dataset.benchPick;
+        if (!file) return;
+        selectedStrategy = file;
+        localStorage.setItem(LS_SEL_KEY, file);
+        syncStrategyLabels();
+        if (powerStrategyLabel) powerStrategyLabel.textContent = formatStrategyTitle(file);
+        if (lastStatus) renderStrategies(lastStatus, true);
+        showNoticeToast(zpT(`Выбрана лучшая стратегия: ${formatStrategyTitle(file)}`, `Selected strategy: ${formatStrategyTitle(file)}`), true);
+      });
+    });
+
+    benchList.querySelectorAll('.zp-bench-row[data-bench-file]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        if (e.target instanceof Element && e.target.closest('button')) return;
+        const file = el.dataset.benchFile;
+        const row = benchRows.find((r) => r.file === file);
+        if (row) openBenchTerminal(row);
+      });
+    });
+  }
+
+  async function ensureBenchListener() {
+    if (benchListenerReady) return;
+    benchListenerReady = true;
+    try {
+      await listen('zapret-bench-progress', (event) => {
+        const p = event?.payload;
+        if (!p) return;
+        if (benchCard) benchCard.hidden = false;
+        const pct = p.total > 0 ? Math.min(100, Math.round((p.current / p.total) * 100)) : 0;
+        if (benchBar) benchBar.style.width = `${pct}%`;
+
+        if (p.row) {
+          benchRows.push(p.row);
+          try {
+            localStorage.setItem(LS_BENCH_KEY, JSON.stringify(benchRows));
+          } catch {}
+          renderBenchRows();
+        }
+        if (p.phase === 'running') {
+          if (benchProgress) benchProgress.hidden = false;
+          if (benchStatus) {
+            benchStatus.textContent = p.current > 0
+              ? zpT(`Проверено ${p.current} из ${p.total}: ${p.currentName}`, `Tested ${p.current} of ${p.total}: ${p.currentName}`)
+              : p.currentName || zpT('Подготовка...', 'Preparing...');
+          }
+          if (btnStopBench) btnStopBench.hidden = false;
+        } else {
+          benchRunning = false;
+          if (btnRunPs1) btnRunPs1.disabled = false;
+          if (btnStopBench) btnStopBench.hidden = true;
+          if (benchStatus) benchStatus.textContent = p.message || zpT('Готово', 'Done');
+          if (p.phase === 'done' && benchBar) benchBar.style.width = '100%';
+          if (p.message) showNoticeToast(p.message, p.phase === 'done');
+          refreshStatus();
+        }
+      });
+    } catch (e) {
+      console.error('zapret-bench-progress listen:', e);
+    }
+  }
+
+  btnStopBench?.addEventListener('click', () => {
+    invoke('zapret_cancel_benchmark').catch(() => {});
+    if (benchStatus) benchStatus.textContent = zpT('Остановка после текущей стратегии...', 'Stopping after current strategy...');
+  });
+
+  btnRunPs1?.addEventListener('click', async (e) => {
+    if (!lastStatus?.valid) {
+      showNoticeToast(zpT('Сначала выберите папку zapret', 'Select the zapret folder first'), false);
+      return;
+    }
+    // Shift+Click opens the classic external console test script
+    if (e.shiftKey) {
+      try {
+        await invoke('zapret_run_tests_script', { dir: zapretDir });
+        showNoticeToast(zpT('Открыт utils\\test zapret.ps1 в консоли', 'Opened utils\\test zapret.ps1 in console'), true);
+      } catch (err) {
+        showNoticeToast(String(err), false);
+      }
+      return;
+    }
+    setTestSubtab('bench');
+    if (benchRunning) return;
+    await ensureBenchListener();
+    benchRunning = true;
+    benchRows = [];
+    try {
+      localStorage.removeItem(LS_BENCH_KEY);
+    } catch {}
+    if (benchProgress) benchProgress.hidden = false;
+    if (btnStopBench) btnStopBench.hidden = false;
+    if (benchBar) benchBar.style.width = '0%';
+    if (benchStatus) benchStatus.textContent = zpT('Запуск полного теста (подтвердите UAC)...', 'Starting full test (confirm UAC)...');
+    renderBenchRows();
+    btnRunPs1.disabled = true;
+    try {
+      await invoke('zapret_run_full_benchmark', { dir: zapretDir });
+    } catch (err) {
+      benchRunning = false;
+      btnRunPs1.disabled = false;
+      if (btnStopBench) btnStopBench.hidden = true;
+      if (benchStatus) benchStatus.textContent = String(err);
+      showNoticeToast(String(err), false);
+    }
+  });
+
+  // Diagnostics & Connectivity Checks
+  btnRunDiag?.addEventListener('click', async () => {
+    if (!lastStatus?.valid) {
+      showNoticeToast('Сначала выберите папку zapret', false);
+      return;
+    }
+    btnRunDiag.disabled = true;
+    if (diagGrid) diagGrid.innerHTML = `<div class="zp-empty">${zpT('Выполняется диагностика...', 'Running diagnostics...')}</div>`;
+    try {
+      const items = await invoke('zapret_run_diagnostics', { dir: zapretDir });
+      const okCount = items.filter((i) => i.status === 'ok').length;
+      const warnCount = items.filter((i) => i.status === 'warn').length;
+      const errCount = items.filter((i) => i.status === 'error').length;
+      if (diagSummary) {
+        diagSummary.textContent = zpT(
+          `OK: ${okCount} · Предупреждений: ${warnCount} · Ошибок: ${errCount}`,
+          `OK: ${okCount} · Warnings: ${warnCount} · Errors: ${errCount}`
+        );
+      }
+      if (kpiDiag) {
+        kpiDiag.textContent = `${okCount}/${items.length}`;
+      }
+      if (diagGrid) {
+        diagGrid.innerHTML = items
+          .map((item) => {
+            const icon =
+              item.status === 'ok'
+                ? 'check_circle'
+                : item.status === 'warn'
+                  ? 'warning'
+                  : 'error';
+            return `
+              <div class="zp-diag-item is-${escHtml(item.status)}">
+                <span class="material-symbols-rounded">${icon}</span>
+                <div>
+                  <div class="zp-diag-title">${escHtml(item.title)}</div>
+                  <div class="zp-diag-detail">${escHtml(item.detail)}</div>
+                </div>
+              </div>`;
+          })
+          .join('');
+      }
+    } catch (err) {
+      if (diagGrid) diagGrid.innerHTML = `<div class="zp-empty">${escHtml(String(err))}</div>`;
+    } finally {
+      btnRunDiag.disabled = false;
+    }
+  });
+
+  function renderTargetResults(results) {
+    if (!Array.isArray(results) || results.length === 0) return;
+    const okCount = results.filter((r) => r.ok).length;
+    const latValues = results
+      .filter((r) => r.ok && r.latencyMs != null)
+      .map((r) => Number(r.latencyMs));
+    const avgLat =
+      latValues.length > 0
+        ? Math.round(latValues.reduce((a, b) => a + b, 0) / latValues.length)
+        : null;
+    if (targetsSummary) {
+      targetsSummary.textContent = zpT(
+        `Доступно: ${okCount} из ${results.length}`,
+        `Reachable: ${okCount} of ${results.length}`
+      );
+    }
+    if (kpiTargets) kpiTargets.textContent = `${okCount} / ${results.length}`;
+    if (kpiLatency) kpiLatency.textContent = avgLat != null ? `${avgLat} ms` : '—';
+    const groups = new Map();
+    results.forEach((r) => {
+      if (!groups.has(r.group)) groups.set(r.group, []);
+      groups.get(r.group).push(r);
+    });
+    if (targetsList) {
+      targetsList.innerHTML = Array.from(groups.entries())
+        .map(
+          ([group, rows]) => `
+            <div>
+              <div class="zp-target-group-title">${escHtml(group)}</div>
+              <div class="zp-target-grid">
+                ${rows
+                  .map((r) => {
+                    const codeLabel =
+                      r.kind === 'ping'
+                        ? 'PING'
+                        : r.statusCode
+                          ? `HTTP ${r.statusCode}`
+                          : 'FAIL';
+                    const latLabel = r.latencyMs != null ? `${r.latencyMs} ms` : '—';
+                    const pct = r.ok
+                      ? Math.max(8, Math.min(100, Math.round(((r.latencyMs || 40) / 1000) * 100)))
+                      : 100;
+                    const barCls = !r.ok ? ' is-fail' : (r.latencyMs || 0) > 450 ? ' is-slow' : '';
+                    return `
+                      <div class="zp-target-row" title="${escHtml(r.error || r.target)}">
+                        <div style="flex:1;min-width:0">
+                          <div class="zp-target-left">
+                            <span class="zp-dot${r.ok ? '' : ' is-fail'}"></span>
+                            <div style="min-width:0">
+                              <div class="zp-target-key">${escHtml(r.key)}</div>
+                              <div class="zp-target-url">${escHtml(r.target)}</div>
+                            </div>
+                          </div>
+                          <div class="zp-latency-bar">
+                            <div class="zp-latency-fill${barCls}" style="width:${pct}%"></div>
+                          </div>
+                        </div>
+                        <div class="zp-target-meta">
+                          <span class="zp-badge-mono${r.ok ? ' is-ok' : ' is-fail'}">${escHtml(codeLabel)}</span>
+                          <span class="zp-badge-mono">${escHtml(latLabel)}</span>
+                        </div>
+                      </div>`;
+                  })
+                  .join('')}
+              </div>
+            </div>`
+        )
+        .join('');
+    }
+  }
+
+  btnRunTargets?.addEventListener('click', async () => {
+    if (!lastStatus?.valid) {
+      showNoticeToast('Сначала выберите папку zapret', false);
+      return;
+    }
+    setTestSubtab('targets');
+    btnRunTargets.disabled = true;
+    if (targetsProgress) targetsProgress.hidden = false;
+    if (targetsList) {
+      targetsList.innerHTML = `<div class="zp-empty">${zpT('Проверяю узлы из targets.txt...', 'Checking endpoints from targets.txt...')}</div>`;
+    }
+    try {
+      const results = await invoke('zapret_check_targets', { dir: zapretDir });
+      try {
+        localStorage.setItem(LS_TARGETS_KEY, JSON.stringify(results));
+      } catch {}
+      renderTargetResults(results);
+    } catch (err) {
+      if (targetsList) targetsList.innerHTML = `<div class="zp-empty">${escHtml(String(err))}</div>`;
+    } finally {
+      if (targetsProgress) targetsProgress.hidden = true;
+      btnRunTargets.disabled = false;
+    }
+  });
+
+  // Lists editor
+  async function loadCurrentList() {
+    if (!lastStatus?.valid) return;
+    try {
+      const content = await invoke('zapret_read_list', {
+        dir: zapretDir,
+        name: currentListName,
+      });
+      if (listEditor) listEditor.value = content;
+      const count = content
+        .split(/\r?\n/)
+        .filter((l) => {
+          const t = l.trim();
+          return t && !t.startsWith('#');
+        }).length;
+      if (listMeta) listMeta.textContent = zpT(`${currentListName} · ${count} записей`, `${currentListName} · ${count} entries`);
+    } catch (err) {
+      if (listMeta) listMeta.textContent = String(err);
+    }
+  }
+
+  listChips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const name = chip.dataset.listName;
+      if (!name) return;
+      currentListName = name;
+      listChips.forEach((c) => c.classList.toggle('is-active', c.dataset.listName === name));
+      loadCurrentList();
+    });
+  });
+
+  btnOpenListsDir?.addEventListener('click', () => {
+    if (!zapretDir) return;
+    invoke('zapret_open_folder', { dir: zapretDir, subfolder: 'lists' }).catch((e) =>
+      showNoticeToast(String(e), false)
+    );
+  });
+
+  btnReloadList?.addEventListener('click', loadCurrentList);
+
+  btnSaveList?.addEventListener('click', async () => {
+    if (!lastStatus?.valid || !listEditor) return;
+    try {
+      const count = await invoke('zapret_save_list', {
+        dir: zapretDir,
+        name: currentListName,
+        content: listEditor.value,
+      });
+      if (listMeta) listMeta.textContent = zpT(`${currentListName} · ${count} записей`, `${currentListName} · ${count} entries`);
+      showNoticeToast(zpT(`Сохранено: ${currentListName} (${count})`, `Saved: ${currentListName} (${count})`), true);
+    } catch (err) {
+      showNoticeToast(String(err), false);
+    }
+  });
+
+  function startPolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(() => {
+      if (activeSection === 'zapret' && !busy && !document.hidden) {
+        refreshStatus();
+      }
+    }, 5000);
+  }
+
+  window.__zapretOnTabChange = (tab) => {
+    if (tab === 'settings') loadCurrentList();
+  };
+
+  window.__zapretRefreshLang = () => {
+    if (strategySearch) strategySearch.placeholder = zpT('Поиск...', 'Search...');
+    if (listEditor) {
+      listEditor.placeholder = zpT(
+        '# Домены или подсети по одной на строку',
+        '# One domain or subnet per line'
+      );
+    }
+    const runPs1El = document.getElementById('zp-btn-run-ps1');
+    if (runPs1El) {
+      runPs1El.title = zpT(
+        'Shift+клик — открыть test zapret.ps1 в консоли',
+        'Shift+click — open test zapret.ps1 in console'
+      );
+    }
+    syncStrategyLabels();
+    if (lastStatus) {
+      renderStatus(lastStatus);
+      renderStrategies(lastStatus, true);
+    }
+    if (benchRows.length > 0) {
+      if (benchStatus && !benchRunning) {
+        benchStatus.textContent = zpT(
+          `Сохранённый рейтинг: ${benchRows.length} стратегий`,
+          `Saved ranking: ${benchRows.length} strategies`
+        );
+      }
+      renderBenchRows();
+    } else if (benchStatus && !benchRunning) {
+      benchStatus.textContent = zpT(
+        'Нажмите «Полный тест стратегий», чтобы сравнить все .bat',
+        'Click "Full strategy test" to compare all .bat files'
+      );
+    }
+    try {
+      const savedTargets = JSON.parse(localStorage.getItem(LS_TARGETS_KEY) || '[]');
+      if (Array.isArray(savedTargets) && savedTargets.length > 0) {
+        renderTargetResults(savedTargets);
+      } else if (targetsSummary) {
+        targetsSummary.textContent = zpT(
+          'Запустите тест выбранной стратегии выше',
+          'Run the selected strategy test above'
+        );
+      }
+    } catch {}
+    if (updateStatus) {
+      updateStatus.textContent = zpT(
+        'Управляет файлом utils\\check_updates.enabled',
+        'Controls utils\\check_updates.enabled'
+      );
+    }
+    if (hostsStatus) {
+      hostsStatus.textContent = zpT(
+        'Сравнение и обновление hosts из репозитория zapret',
+        'Compare and update hosts from the zapret repo'
+      );
+    }
+  };
+
+  window.__zapretOnOpen = async () => {
+    window.__zapretRefreshLang?.();
+    if (!initialized) {
+      initialized = true;
+      if (!zapretDir) {
+        try {
+          const detected = await invoke('zapret_detect_default_path');
+          if (detected) {
+            zapretDir = detected;
+            localStorage.setItem(LS_DIR_KEY, detected);
+          }
+        } catch (e) {
+          console.error('zapret_detect_default_path:', e);
+        }
+      }
+      startPolling();
+      try {
+        const savedBench = JSON.parse(localStorage.getItem(LS_BENCH_KEY) || '[]');
+        if (Array.isArray(savedBench) && savedBench.length > 0) {
+          benchRows = savedBench;
+          if (benchStatus) benchStatus.textContent = `Сохранённый рейтинг: ${savedBench.length} стратегий`;
+          if (benchBar) benchBar.style.width = '100%';
+          renderBenchRows();
+        }
+      } catch {}
+      try {
+        const savedTargets = JSON.parse(localStorage.getItem(LS_TARGETS_KEY) || '[]');
+        if (Array.isArray(savedTargets) && savedTargets.length > 0) {
+          renderTargetResults(savedTargets);
+        }
+      } catch {}
+    }
+    await refreshStatus();
+    if (activeZapretTab === 'settings') loadCurrentList();
+  };
 })();

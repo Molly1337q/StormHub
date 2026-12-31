@@ -4,16 +4,22 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
 
-/// Discord Application (Client) ID from https://discord.com/developers/applications
 pub const CLIENT_ID: &str = "1587433103138234370";
 const GITHUB_URL: &str = "https://github.com/Molly1337q/StormHub";
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RpcOptions {
+  pub enabled: bool,
+  pub details: String,
+  pub is_en: bool,
+  pub show_macros: bool,
+  pub show_crosshair: bool,
+  pub show_zapret: bool,
+  pub show_button: bool,
+}
+
 enum RpcCmd {
-  Update {
-    enabled: bool,
-    details: String,
-    is_en: bool,
-  },
+  Update(RpcOptions),
   SetWindowHidden(bool),
   Refresh,
 }
@@ -34,32 +40,38 @@ pub fn init() {
       .unwrap_or(0);
 
     let mut client: Option<DiscordIpcClient> = None;
-    let mut enabled = false;
-    let mut details = String::from("In StormHub");
-    let mut is_en = true;
+    let mut opts = RpcOptions {
+      enabled: false,
+      details: String::from("In StormHub"),
+      is_en: true,
+      show_macros: true,
+      show_crosshair: true,
+      show_zapret: true,
+      show_button: true,
+    };
     let mut is_window_hidden = false;
-    let mut last_sent_details = String::new();
+    let mut last_sent_key: Option<(String, bool)> = None;
     let mut dirty = false;
 
     loop {
       let mut process_cmd = |cmd: RpcCmd| match cmd {
-        RpcCmd::Update {
-          enabled: en,
-          details: d,
-          is_en: en_lang,
-        } => {
-          enabled = en;
-          details = d;
-          is_en = en_lang;
+        RpcCmd::Update(next) => {
+          opts = next;
           dirty = true;
         }
         RpcCmd::SetWindowHidden(hidden) => {
           if is_window_hidden != hidden {
             is_window_hidden = hidden;
+            if hidden && opts.show_zapret {
+              crate::zapret::refresh_active_cache();
+            }
             dirty = true;
           }
         }
         RpcCmd::Refresh => {
+          if is_window_hidden && opts.show_zapret {
+            crate::zapret::refresh_active_cache();
+          }
           dirty = true;
         }
       };
@@ -75,12 +87,12 @@ pub fn init() {
         Err(mpsc::RecvTimeoutError::Disconnected) => break,
       }
 
-      if !enabled || CLIENT_ID.trim().is_empty() {
+      if !opts.enabled || CLIENT_ID.trim().is_empty() {
         if let Some(mut c) = client.take() {
           let _ = c.clear_activity();
           let _ = c.close();
         }
-        last_sent_details.clear();
+        last_sent_key = None;
         dirty = false;
         continue;
       }
@@ -90,55 +102,86 @@ pub fn init() {
           if c.connect().is_ok() {
             client = Some(c);
             dirty = true;
-            last_sent_details.clear();
+            last_sent_key = None;
           }
         }
       }
 
       let effective: String = if is_window_hidden {
         let master = crate::edit_macro::is_master_enabled();
-        let macros_active = master
+        let macros_active = opts.show_macros
+          && master
           && (crate::edit_macro::is_enabled()
             || crate::fast_loot_macro::is_enabled()
             || crate::custom_macros::has_enabled_macros());
-        let crosshair_active = crate::crosshair::is_enabled();
-        match (macros_active, crosshair_active) {
-          (true, true) => {
-            if is_en { "Using macros & crosshair" } else { "Макросы и прицел" }
+        let crosshair_active = opts.show_crosshair && crate::crosshair::is_enabled();
+        let zapret_active = opts.show_zapret && crate::zapret::is_active_cached();
+
+        let mut parts: Vec<&str> = Vec::new();
+        if macros_active {
+          parts.push(if opts.is_en { "macros" } else { "макросы" });
+        }
+        if crosshair_active {
+          parts.push(if opts.is_en { "crosshair" } else { "прицел" });
+        }
+        if zapret_active {
+          parts.push("Zapret");
+        }
+
+        match parts.as_slice() {
+          [] => {
+            if opts.is_en { "Idle".to_string() } else { "Ожидание".to_string() }
           }
-          (true, false) => {
-            if is_en { "Using macros" } else { "Использует макросы" }
+          [only] => {
+            if opts.is_en {
+              format!("Using {only}")
+            } else {
+              format!("Использует {only}")
+            }
           }
-          (false, true) => {
-            if is_en { "Using crosshair" } else { "Использует прицел" }
+          [a, b] => {
+            if opts.is_en {
+              format!("Using {a} & {b}")
+            } else {
+              format!("{a} и {b}")
+            }
           }
-          (false, false) => {
-            if is_en { "Idle" } else { "Ожидание" }
+          [a, b, c] => {
+            if opts.is_en {
+              format!("Using {a}, {b} & {c}")
+            } else {
+              format!("{a}, {b} и {c}")
+            }
+          }
+          _ => {
+            if opts.is_en { "In StormHub".to_string() } else { "В StormHub".to_string() }
           }
         }
-        .to_string()
       } else {
-        details.clone()
+        opts.details.clone()
       };
 
-      if dirty && client.is_some() && effective != last_sent_details {
+      let send_key = (effective.clone(), opts.show_button);
+      if dirty && client.is_some() && last_sent_key.as_ref() != Some(&send_key) {
         if let Some(c) = client.as_mut() {
-          let payload = activity::Activity::new()
+          let mut payload = activity::Activity::new()
             .details(&effective)
             .timestamps(activity::Timestamps::new().start(start_ts))
             .assets(
               activity::Assets::new()
                 .large_image("logo")
                 .large_text("StormHub"),
-            )
-            .buttons(vec![activity::Button::new("GitHub", GITHUB_URL)]);
+            );
+          if opts.show_button {
+            payload = payload.buttons(vec![activity::Button::new("GitHub", GITHUB_URL)]);
+          }
 
           if c.set_activity(payload).is_err() {
             let _ = c.close();
             client = None;
-            last_sent_details.clear();
+            last_sent_key = None;
           } else {
-            last_sent_details = effective;
+            last_sent_key = Some(send_key);
             dirty = false;
           }
         }
@@ -152,14 +195,10 @@ pub fn init() {
   });
 }
 
-pub fn update(enabled: bool, details: String, is_en: bool) {
+pub fn update(opts: RpcOptions) {
   init();
   if let Some(tx) = RPC_TX.get() {
-    let _ = tx.send(RpcCmd::Update {
-      enabled,
-      details,
-      is_en,
-    });
+    let _ = tx.send(RpcCmd::Update(opts));
   }
 }
 

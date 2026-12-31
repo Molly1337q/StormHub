@@ -1,16 +1,17 @@
 {
   "name": "stormhub",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "1.1.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "tauri": "tauri"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Molly1337q",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Molly1337q/StormHub.git"
+  },
   "type": "commonjs",
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",

@@ -31,6 +31,13 @@
           <button type="button" class="floating-dock-btn is-active" data-fconfig-tab="configs" data-i18n="fconfig-tab-configs">Конфиги</button>
           <button type="button" class="floating-dock-btn" data-fconfig-tab="res" data-i18n="fconfig-tab-res">Разрешение</button>
         </div>
+        <div id="zapret-mode-switch" class="floating-dock" hidden>
+          <div class="floating-dock-pill"></div>
+          <button type="button" class="floating-dock-btn is-active" data-zapret-tab="overview" data-i18n="zp-tab-overview">Главная</button>
+          <button type="button" class="floating-dock-btn" data-zapret-tab="strategies" data-i18n="zp-tab-strategies">Стратегии</button>
+          <button type="button" class="floating-dock-btn" data-zapret-tab="checks" data-i18n="zp-tab-checks">Тесты</button>
+          <button type="button" class="floating-dock-btn" data-zapret-tab="settings" data-i18n="zp-tab-settings">Настройки</button>
+        </div>
       </div>
       <div class="titlebar-controls" data-tauri-drag-region>
         <md-icon-button id="btn-launch-fn" hidden aria-label="Запустить Fortnite" title="Запустить / Перезапустить Fortnite">
@@ -67,6 +74,10 @@
             <button type="button" class="sidebar-item" data-section="fconfig">
               <span class="material-symbols-rounded sidebar-item-icon">display_settings</span>
               <span class="sidebar-item-text" data-i18n="sidebar-fconfig">Конфиги</span>
+            </button>
+            <button type="button" class="sidebar-item" data-section="zapret">
+              <span class="material-symbols-rounded sidebar-item-icon">lock</span>
+              <span class="sidebar-item-text" data-i18n="sidebar-zapret">Zapret</span>
             </button>
           </nav>
           <div class="sidebar-footer">
@@ -381,6 +392,26 @@
               </div>
             </div>
           </div>
+
+          <div class="settings-divider"></div>
+
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-autostart">Автозапуск с Windows</div>
+              <div class="settings-label-desc" data-i18n="settings-autostart-desc">Запускать StormHub при входе в систему</div>
+            </div>
+            <md-switch id="autostart-switch" aria-label="Автозапуск с Windows"></md-switch>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <div class="settings-row">
+            <div class="settings-label">
+              <div class="settings-label-title" data-i18n="settings-start-minimized">Запускать свёрнутым в трей</div>
+              <div class="settings-label-desc" data-i18n="settings-start-minimized-desc">При автозапуске открывать сразу в трее без окна</div>
+            </div>
+            <md-switch id="start-minimized-switch" aria-label="Запускать свёрнутым в трей"></md-switch>
+          </div>
         </div>
       </div>
 
@@ -426,6 +457,13 @@
               <div class="settings-label-desc" data-i18n="settings-discord-rpc-desc">Показывать активность StormHub в профиле Discord</div>
             </div>
             <md-switch id="discord-rpc-switch" selected aria-label="Discord Rich Presence"></md-switch>
+          </div>
+          <div class="rpc-options-wrap" id="discord-rpc-options">
+            <button type="button" class="rpc-chip is-active" data-rpc-opt="macros" data-i18n="rpc-opt-macros">Макросы</button>
+            <button type="button" class="rpc-chip is-active" data-rpc-opt="crosshair" data-i18n="rpc-opt-crosshair">Прицел</button>
+            <button type="button" class="rpc-chip is-active" data-rpc-opt="fconfig" data-i18n="rpc-opt-fconfig">Конфиги</button>
+            <button type="button" class="rpc-chip is-active" data-rpc-opt="zapret">Zapret</button>
+            <button type="button" class="rpc-chip is-active" data-rpc-opt="button" data-i18n="rpc-opt-button">Кнопка GitHub</button>
           </div>
 
           <div class="settings-divider"></div>
@@ -1104,6 +1142,387 @@
           <div id="fconfig-tab-configs" class="presets-grid"></div>
           <div id="fconfig-tab-res" class="presets-grid" hidden></div>
         </section>
+
+        <section id="page-zapret" class="container sidebar-section-page zp-page" data-section-page="zapret" hidden>
+          <!-- 1. ГЛАВНАЯ: большая кнопка вкл/выкл, активная стратегия и переключатель «Служба» -->
+          <div id="zp-tab-overview" class="zp-pane zp-pane-center">
+            <div class="zp-power-stage" id="zp-hero">
+              <div class="zp-power-glow"></div>
+              <button type="button" class="zp-power-btn" id="zp-btn-primary" aria-label="Включить или выключить Zapret">
+                <span class="zp-power-ring"></span>
+                <span class="material-symbols-rounded zp-power-icon" id="zp-status-icon">power_settings_new</span>
+              </button>
+
+              <div class="zp-power-meta">
+                <h2 class="zp-power-title" id="zp-status-title">Выключен</h2>
+                <div class="zp-power-strategy-wrap">
+                  <span class="zp-power-strategy-label" id="zp-power-strategy-label">general</span>
+                  <span class="zp-pill" id="zp-mode-pill" hidden>ПРОЦЕСС</span>
+                </div>
+                <div class="zp-power-sub" id="zp-status-sub">Нажмите кнопку, чтобы включить обход</div>
+              </div>
+
+              <div class="zp-service-toggle-card">
+                <div class="zp-service-toggle-info">
+                  <span class="material-symbols-rounded">deployed_code</span>
+                  <div class="zp-service-toggle-title" data-i18n="zp-install-service">Установить службу</div>
+                </div>
+                <md-switch id="zp-service-switch"></md-switch>
+              </div>
+
+              <div class="zp-chips zp-chips-center" id="zp-status-chips">
+                <span class="zp-chip" id="zp-chip-service">Служба: нет</span>
+                <span class="zp-chip" id="zp-chip-windivert">WinDivert: —</span>
+              </div>
+
+              <div id="zp-invalid-banner" class="zp-banner zp-banner-warn" style="width:100%;max-width:520px" hidden>
+                <span class="material-symbols-rounded">warning</span>
+                <span id="zp-invalid-text">Укажите папку с zapret-discord-youtube во вкладке «Настройки».</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. СТРАТЕГИИ: чистая сетка с бейджами (Выбрана / Служба / Работает) -->
+          <div id="zp-tab-strategies" class="zp-pane" hidden>
+            <div class="zp-section-header">
+              <div class="zp-section-title-wrap">
+                <h3 class="zp-section-title" data-i18n="zp-tab-strategies">Стратегии</h3>
+                <span class="zp-count-badge" id="zp-strategies-count">0</span>
+              </div>
+              <div class="zp-strat-toolbar">
+                <div class="zp-search-wrap">
+                  <span class="material-symbols-rounded">search</span>
+                  <input type="text" id="zp-strategy-search" class="zp-search-input" placeholder="Поиск..." autocomplete="off" />
+                </div>
+                <button type="button" class="zp-icon-btn" id="zp-btn-refresh-strat" title="Обновить статус">
+                  <span class="material-symbols-rounded">refresh</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="zp-strategy-grid" class="zp-strategy-grid"></div>
+          </div>
+
+          <!-- 3. ТЕСТЫ: два красивых теста (текущей стратегии + полный) и диагностика -->
+          <div id="zp-tab-checks" class="zp-pane" hidden>
+            <div class="zp-test-modes-grid">
+              <button type="button" class="zp-test-mode-card" id="zp-btn-run-targets">
+                <div class="zp-test-mode-icon is-ok">
+                  <span class="material-symbols-rounded">bolt</span>
+                </div>
+                <div class="zp-test-mode-body">
+                  <div class="zp-test-mode-title" data-i18n="zp-test-selected-title">Тест выбранной стратегии</div>
+                  <div class="zp-test-mode-desc" id="zp-current-test-desc">Быстрая проверка Discord, YouTube, Google, Cloudflare и DNS</div>
+                </div>
+                <span class="material-symbols-rounded zp-test-mode-arrow">arrow_forward</span>
+              </button>
+
+              <button type="button" class="zp-test-mode-card is-accent" id="zp-btn-run-ps1" title="Shift+клик — открыть test zapret.ps1 в консоли">
+                <div class="zp-test-mode-icon is-primary">
+                  <span class="material-symbols-rounded">auto_awesome</span>
+                </div>
+                <div class="zp-test-mode-body">
+                  <div class="zp-test-mode-title" data-i18n="zp-test-full-title">Полный тест стратегий</div>
+                  <div class="zp-test-mode-desc" data-i18n="zp-test-full-desc">Рейтинг всех .bat внутри · Shift+клик — в консоли</div>
+                </div>
+                <span class="material-symbols-rounded zp-test-mode-arrow">play_arrow</span>
+              </button>
+            </div>
+
+            <div class="zp-kpi-row">
+              <div class="zp-kpi-card">
+                <span class="material-symbols-rounded zp-kpi-icon is-ok">public</span>
+                <div>
+                  <div class="zp-kpi-label" data-i18n="zp-kpi-targets">Доступность</div>
+                  <div class="zp-kpi-value" id="zp-kpi-targets">—</div>
+                </div>
+              </div>
+              <div class="zp-kpi-card">
+                <span class="material-symbols-rounded zp-kpi-icon is-primary">speed</span>
+                <div>
+                  <div class="zp-kpi-label" data-i18n="zp-kpi-latency">Средний пинг</div>
+                  <div class="zp-kpi-value" id="zp-kpi-latency">—</div>
+                </div>
+              </div>
+              <div class="zp-kpi-card">
+                <span class="material-symbols-rounded zp-kpi-icon is-warn">health_and_safety</span>
+                <div>
+                  <div class="zp-kpi-label" data-i18n="zp-kpi-diag">Диагностика</div>
+                  <div class="zp-kpi-value" id="zp-kpi-diag">—</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="zp-seg-group zp-test-subtabs" id="zp-test-subtabs">
+              <button type="button" class="zp-seg-btn is-active" data-test-pane="targets" data-i18n="zp-subtab-targets">Доступность</button>
+              <button type="button" class="zp-seg-btn" data-test-pane="bench" data-i18n="zp-subtab-bench">Рейтинг</button>
+              <button type="button" class="zp-seg-btn" data-test-pane="diag" data-i18n="zp-subtab-diag">Диагностика</button>
+            </div>
+
+            <div class="zp-card zp-test-pane" id="zp-bench-card" data-test-pane="bench" hidden>
+              <div class="zp-card-head">
+                <div class="zp-card-title-wrap">
+                  <span class="material-symbols-rounded zp-card-icon">leaderboard</span>
+                  <div>
+                    <div class="zp-card-title" data-i18n="zp-bench-title">Рейтинг стратегий</div>
+                    <div class="zp-card-desc" id="zp-bench-status">Нажмите «Полный тест стратегий», чтобы сравнить все .bat</div>
+                  </div>
+                </div>
+                <button type="button" class="zp-btn zp-btn-tonal zp-btn-sm" id="zp-btn-stop-bench" hidden>
+                  <span class="material-symbols-rounded">stop</span>
+                  <span data-i18n="zp-stop">Остановить</span>
+                </button>
+              </div>
+              <div class="zp-progress-track" id="zp-bench-progress" hidden>
+                <div class="zp-progress-bar is-det" id="zp-bench-bar" style="width:0%"></div>
+              </div>
+              <div id="zp-bench-list" class="zp-bench-list">
+                <div class="zp-empty" data-i18n="zp-bench-empty">Запустите полный тест, чтобы увидеть рейтинг стратегий</div>
+              </div>
+            </div>
+
+            <div class="zp-card zp-test-pane" data-test-pane="targets">
+              <div class="zp-card-head">
+                <div class="zp-card-title-wrap">
+                  <span class="material-symbols-rounded zp-card-icon">network_check</span>
+                  <div>
+                    <div class="zp-card-title" data-i18n="zp-targets-title">Результаты проверки доступности</div>
+                    <div class="zp-card-desc" id="zp-targets-summary">Запустите тест выбранной стратегии выше</div>
+                  </div>
+                </div>
+              </div>
+              <div class="zp-progress-track" id="zp-targets-progress" hidden>
+                <div class="zp-progress-bar"></div>
+              </div>
+              <div id="zp-targets-list" class="zp-targets-wrap">
+                <div class="zp-empty" data-i18n="zp-targets-empty">Нажмите «Тест выбранной стратегии», чтобы проверить скорость и доступность узлов</div>
+              </div>
+            </div>
+
+            <div class="zp-test-pane zp-diag-pane" data-test-pane="diag" hidden>
+              <div class="zp-card">
+                <div class="zp-card-head">
+                  <div class="zp-card-title-wrap">
+                    <span class="material-symbols-rounded zp-card-icon">troubleshoot</span>
+                    <div>
+                      <div class="zp-card-title" data-i18n="zp-diag-title">Диагностика системы</div>
+                      <div class="zp-card-desc" id="zp-diag-summary">Проверка драйвера, BFE, прокси, VPN, hosts, DoH и конфликтов</div>
+                    </div>
+                  </div>
+                  <button type="button" class="zp-btn zp-btn-tonal zp-btn-sm" id="zp-btn-run-diag">
+                    <span class="material-symbols-rounded">health_and_safety</span>
+                    <span data-i18n="zp-diag-run">Проверить систему</span>
+                  </button>
+                </div>
+                <div id="zp-diag-grid" class="zp-diag-grid">
+                  <div class="zp-empty" data-i18n="zp-diag-empty">Нажмите «Проверить систему», чтобы выполнить 12 проверок</div>
+                </div>
+              </div>
+
+              <div class="zp-card zp-tools-bar">
+                <div class="zp-card-title-wrap">
+                  <span class="material-symbols-rounded zp-card-icon">build</span>
+                  <div>
+                    <div class="zp-card-title" data-i18n="zp-tools-title">Обслуживание</div>
+                    <div class="zp-card-desc" data-i18n="zp-tools-desc">Устранение конфликтующих служб и очистка кэша Discord</div>
+                  </div>
+                </div>
+                <div class="zp-tools-actions">
+                  <button type="button" class="zp-btn zp-btn-tonal zp-btn-sm" id="zp-btn-fix-conflicts">
+                    <span class="material-symbols-rounded">cleaning_services</span>
+                    <span data-i18n="zp-fix-conflicts">Удалить конфликты</span>
+                  </button>
+                  <button type="button" class="zp-btn zp-btn-tonal zp-btn-sm" id="zp-btn-clear-discord">
+                    <span class="material-symbols-rounded">delete_sweep</span>
+                    <span data-i18n="zp-clear-discord">Кэш Discord</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. НАСТРОЙКИ: папка, Game Filter, IPSet, YouTube WS, Fake-пакеты, обновления, hosts и списки -->
+          <div id="zp-tab-settings" class="zp-pane" hidden>
+            <div class="zp-path-bar">
+              <span class="material-symbols-rounded zp-path-icon">folder</span>
+              <div class="zp-path-text" id="zp-path-display">Папка не выбрана</div>
+              <div class="zp-path-actions">
+                <button type="button" class="zp-btn-ghost" id="zp-btn-pick-dir" title="Выбрать папку zapret">
+                  <span class="material-symbols-rounded">drive_folder_upload</span>
+                  <span data-i18n="zp-browse">Обзор</span>
+                </button>
+                <button type="button" class="zp-icon-btn" id="zp-btn-open-dir" title="Открыть в проводнике">
+                  <span class="material-symbols-rounded">open_in_new</span>
+                </button>
+                <button type="button" class="zp-icon-btn" id="zp-btn-refresh" title="Обновить статус">
+                  <span class="material-symbols-rounded">refresh</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="zp-card">
+              <div class="zp-card-head">
+                <div class="zp-card-title-wrap">
+                  <span class="material-symbols-rounded zp-card-icon">sports_esports</span>
+                  <div>
+                    <div class="zp-card-title">Game Filter</div>
+                    <div class="zp-card-desc" data-i18n="zp-gf-desc">Фильтрация игрового трафика по выбранным диапазонам портов</div>
+                  </div>
+                </div>
+                <span class="zp-pill" id="zp-gf-badge">disabled</span>
+              </div>
+              <div class="zp-seg-group" id="zp-gf-modes">
+                <button type="button" class="zp-seg-btn" data-gf-mode="disabled" data-i18n="zp-gf-off">Отключён</button>
+                <button type="button" class="zp-seg-btn" data-gf-mode="all">TCP + UDP</button>
+                <button type="button" class="zp-seg-btn" data-gf-mode="tcp" data-i18n="zp-gf-tcp-only">Только TCP</button>
+                <button type="button" class="zp-seg-btn" data-gf-mode="udp" data-i18n="zp-gf-udp-only">Только UDP</button>
+              </div>
+              <div class="zp-ports-row">
+                <label class="zp-field">
+                  <span data-i18n="zp-tcp-ports">TCP порты</span>
+                  <input type="text" id="zp-gf-tcp" class="zp-input" placeholder="1024-65535" />
+                </label>
+                <label class="zp-field">
+                  <span data-i18n="zp-udp-ports">UDP порты</span>
+                  <input type="text" id="zp-gf-udp" class="zp-input" placeholder="1024-65535" />
+                </label>
+                <button type="button" class="zp-btn zp-btn-primary zp-ports-save" id="zp-gf-save">
+                  <span class="material-symbols-rounded">save</span>
+                  <span data-i18n="zp-save">Сохранить</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="zp-card">
+              <div class="zp-card-head">
+                <div class="zp-card-title-wrap">
+                  <span class="material-symbols-rounded zp-card-icon">public</span>
+                  <div>
+                    <div class="zp-card-title">IPSet Filter</div>
+                    <div class="zp-card-desc" id="zp-ipset-desc">Режим обработки списка IP-адресов (ipset-all.txt)</div>
+                  </div>
+                </div>
+                <button type="button" class="zp-btn zp-btn-tonal zp-btn-sm" id="zp-btn-update-ipset">
+                  <span class="material-symbols-rounded">download</span>
+                  <span data-i18n="zp-update-gh">Обновить с GitHub</span>
+                </button>
+              </div>
+              <div class="zp-seg-group" id="zp-ipset-modes">
+                <button type="button" class="zp-seg-btn" data-ipset-mode="loaded" data-i18n="zp-ipset-loaded">Loaded (список)</button>
+                <button type="button" class="zp-seg-btn" data-ipset-mode="none" data-i18n="zp-ipset-none">None (выкл)</button>
+                <button type="button" class="zp-seg-btn" data-ipset-mode="any" data-i18n="zp-ipset-any">Any (все IP)</button>
+              </div>
+            </div>
+
+            <div class="zp-card">
+              <div class="zp-card-head">
+                <div class="zp-card-title-wrap">
+                  <span class="material-symbols-rounded zp-card-icon">smart_display</span>
+                  <div>
+                    <div class="zp-card-title">YouTube WS</div>
+                    <div class="zp-card-desc" data-i18n="zp-ytws-desc">Режим обработки ClientHello для googlevideo.com</div>
+                  </div>
+                </div>
+                <span class="zp-pill" id="zp-ytws-badge">ws-disorder</span>
+              </div>
+              <div class="zp-seg-group" id="zp-ytws-modes">
+                <button type="button" class="zp-seg-btn" data-ytws-mode="disabled">disabled</button>
+                <button type="button" class="zp-seg-btn" data-ytws-mode="ws-fake">ws-fake</button>
+                <button type="button" class="zp-seg-btn" data-ytws-mode="ws-disorder">ws-disorder</button>
+                <button type="button" class="zp-seg-btn" data-ytws-mode="ws-disorder2">ws-disorder2</button>
+              </div>
+            </div>
+
+            <div class="zp-card">
+              <div class="zp-card-head">
+                <div class="zp-card-title-wrap">
+                  <span class="material-symbols-rounded zp-card-icon">swap_horiz</span>
+                  <div>
+                    <div class="zp-card-title" data-i18n="zp-fakes-title">Активные Fake-пакеты</div>
+                    <div class="zp-card-desc" data-i18n="zp-fakes-desc">Замена ACTIVE_DISCORD_UDP.bin и ACTIVE_GAME_UDP.bin из папки bin\</div>
+                  </div>
+                </div>
+              </div>
+              <div class="zp-fakes-grid">
+                <label class="zp-field">
+                  <span>Discord UDP</span>
+                  <select id="zp-fake-discord" class="zp-select"></select>
+                </label>
+                <label class="zp-field">
+                  <span>GameFilter UDP</span>
+                  <select id="zp-fake-game" class="zp-select"></select>
+                </label>
+              </div>
+            </div>
+
+            <div class="zp-card zp-card-inline">
+              <div class="zp-card-title-wrap">
+                <span class="material-symbols-rounded zp-card-icon">update</span>
+                <div>
+                  <div class="zp-card-title" data-i18n="zp-updates-title">Автопроверка обновлений</div>
+                  <div class="zp-card-desc" id="zp-update-status">Управляет файлом utils\check_updates.enabled</div>
+                </div>
+              </div>
+              <div class="zp-card-inline-actions">
+                <button type="button" class="zp-btn zp-btn-tonal zp-btn-sm" id="zp-btn-check-update">
+                  <span class="material-symbols-rounded">sync</span>
+                  <span data-i18n="zp-check">Проверить</span>
+                </button>
+                <md-switch id="zp-switch-updates"></md-switch>
+              </div>
+            </div>
+
+            <div class="zp-card zp-card-inline">
+              <div class="zp-card-title-wrap">
+                <span class="material-symbols-rounded zp-card-icon">dns</span>
+                <div>
+                  <div class="zp-card-title" data-i18n="zp-hosts-title">Файл hosts</div>
+                  <div class="zp-card-desc" id="zp-hosts-status">Сравнение и обновление hosts из репозитория zapret</div>
+                </div>
+              </div>
+              <div class="zp-card-inline-actions">
+                <button type="button" class="zp-btn zp-btn-tonal zp-btn-sm" id="zp-btn-update-hosts">
+                  <span class="material-symbols-rounded">download</span>
+                  <span data-i18n="zp-check-update">Проверить / обновить</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="zp-card zp-lists-card">
+              <div class="zp-card-head">
+                <div class="zp-card-title-wrap">
+                  <span class="material-symbols-rounded zp-card-icon">edit_note</span>
+                  <div>
+                    <div class="zp-card-title" data-i18n="zp-lists-title">Редактор списков</div>
+                    <div class="zp-card-desc" id="zp-list-meta">Выберите файл списка для просмотра или редактирования</div>
+                  </div>
+                </div>
+                <div class="zp-list-head-actions">
+                  <button type="button" class="zp-icon-btn" id="zp-btn-open-lists-dir" title="Открыть папку lists">
+                    <span class="material-symbols-rounded">folder_open</span>
+                  </button>
+                  <button type="button" class="zp-btn zp-btn-tonal zp-btn-sm" id="zp-btn-reload-list">
+                    <span class="material-symbols-rounded">refresh</span>
+                    <span data-i18n="zp-reset">Сбросить</span>
+                  </button>
+                  <button type="button" class="zp-btn zp-btn-primary zp-btn-sm" id="zp-btn-save-list">
+                    <span class="material-symbols-rounded">save</span>
+                    <span data-i18n="zp-save">Сохранить</span>
+                  </button>
+                </div>
+              </div>
+              <div class="zp-list-chips" id="zp-list-chips">
+                <button type="button" class="zp-list-chip is-active" data-list-name="list-general-user.txt">general-user</button>
+                <button type="button" class="zp-list-chip" data-list-name="list-exclude-user.txt">exclude-user</button>
+                <button type="button" class="zp-list-chip" data-list-name="ipset-exclude-user.txt">ipset-exclude-user</button>
+                <button type="button" class="zp-list-chip" data-list-name="list-general.txt">general</button>
+                <button type="button" class="zp-list-chip" data-list-name="list-exclude.txt">exclude</button>
+                <button type="button" class="zp-list-chip" data-list-name="ipset-exclude.txt">ipset-exclude</button>
+              </div>
+              <textarea id="zp-list-editor" class="zp-editor" spellcheck="false" placeholder="# Домены или подсети по одной на строку"></textarea>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
     <div id="macro-toast" class="macro-toast" aria-live="polite">
@@ -1112,6 +1531,33 @@
     </div>
 
     <div id="custom-ctx-menu" class="custom-ctx-menu" role="menu" aria-hidden="true" hidden></div>
+
+    <div id="zp-term-backdrop" class="zp-term-backdrop" hidden>
+      <div class="zp-term-modal" role="dialog" aria-modal="true" aria-labelledby="zp-term-title">
+        <div class="zp-term-header">
+          <div class="zp-term-title-wrap">
+            <span class="material-symbols-rounded zp-term-icon">terminal</span>
+            <div class="zp-term-title" id="zp-term-title">general (ALT2).bat</div>
+          </div>
+          <div class="zp-term-actions">
+            <button type="button" class="zp-icon-btn" id="zp-term-copy" title="Скопировать вывод">
+              <span class="material-symbols-rounded">content_copy</span>
+            </button>
+            <button type="button" class="zp-icon-btn" id="zp-term-close" title="Закрыть">
+              <span class="material-symbols-rounded">close</span>
+            </button>
+          </div>
+        </div>
+        <pre class="zp-term-body" id="zp-term-body"></pre>
+        <div class="zp-term-footer">
+          <span class="zp-term-summary" id="zp-term-summary"></span>
+          <div class="zp-term-footer-actions">
+            <button type="button" class="zp-btn zp-btn-tonal zp-btn-sm" id="zp-term-pick" data-i18n="zp-term-pick">Выбрать стратегию</button>
+            <button type="button" class="zp-btn zp-btn-primary zp-btn-sm" id="zp-term-done" data-i18n="zp-close">Закрыть</button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <div id="path-picker-backdrop" class="path-picker-backdrop" hidden>
       <div class="path-picker-modal" role="dialog" aria-modal="true" aria-labelledby="path-picker-title">
